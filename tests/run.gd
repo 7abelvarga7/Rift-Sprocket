@@ -58,6 +58,19 @@ func run() -> void:
 	g.focus = "Reset"
 	g.use_spot()
 	check(not g.yard.wrecked,"town reset")
+	for i in range(1,5):
+		g.travel(i)
+		check(g.mode=="transit" and g.planet.gates.size()==7,"highway")
+		g.transit(6)
+		g.mission_tick(1.7)
+		check(g.mode=="flight" and g.planet.id==i and g.ship.position.y==7,"descent to %d"%i)
+		check(g.planet.pickups.size()==5 and g.battle.targets.size()==3,"cargo and patrols")
+		await process_frame
+	g.travel(0)
+	g.transit(6)
+	check(g.mode=="home" and g.yard.opened,"return to Earth")
+	check(g.story.choose(0,0) and not g.story.choose(0,1),"one choice per episode")
+	check(g.story.choices==["free"] and g.story.speaker=="Toby","reactive line and flag")
 	g.queue_free()
 	await process_frame
 	print("%d checks, %d failures" % [checks,failures])

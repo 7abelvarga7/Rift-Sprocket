@@ -1,0 +1,30 @@
+{
+  "events": {
+    "cold": [["Benny", "We have sixty seconds of warranty left."], ["Otto", "Excellent. See if it covers the canyon."], ["Alex", "The canyon's fine. We took most of the impact."]],
+    "home": [["Claire", "One summer. No screens. Touch grass."], ["Alex", "The grass just asked me to accept cookies."], ["Toby", "Stay out of the garage. That's a request from both of us."]],
+    "crash": [["Otto", "Those cliffs have right of way."], ["Benny", "I have filed a strongly worded dent."]],
+    "salvage": [["Toby", "Do we know who owns that?"], ["Benny", "Past tense, Toby. Owned."]],
+    "jump": [["Otto", "Hold the wrench steady. Space hates a loose thread."]],
+    "1": [["Otto", "Verdant Gorge. I hid a resonator by the river."], ["Alex", "The only river on the planet? Very discreet."]],
+    "2": [["Toby", "Is that entire forest watching us?"], ["Benny", "Wave. We're their first nature documentary."]],
+    "3": [["Clerk", "Take a number. We ran out of numbers."], ["Benny", "Great. A black market with a waiting room."]],
+    "4": [["Otto", "The Edge. This is where all my shortcuts ended up."]],
+    "scan": [["Benny", "Anchor frequency isolated. It sounds expensive."]],
+    "safe": [["Toby", "That was almost responsible. I'm taking a picture."]],
+    "risk": [["Otto", "The best mistakes come with a receipt."]]
+  },
+  "choices": [
+    {"episode":1, "title":"Firmware Update", "prompt":"Who gets the admin password?",
+     "options":[{"line":"Benny. Let him choose his own updates.","flag":"free","stability":12,"suspicion":3,"news":"Robot files for weekends","guest":"Puck"},
+                {"line":"Otto. Put the parental lock on Grandpa.","flag":"lock","stability":-6,"suspicion":-5,"news":"Inventor locked out of fridge","guest":"Clerk"}]},
+    {"episode":2, "title":"No Refunds in Paradise", "prompt":"The gorge nursery is losing power.",
+     "options":[{"line":"Tow the hatchlings home.","flag":"rescue","stability":16,"suspicion":13,"news":"School bus sprouts fins","guest":"Puck"},
+                {"line":"Sell the spare coil to the river smugglers.","flag":"sell","stability":-14,"suspicion":4,"news":"Mystery coil hits pawn shop","guest":"Clerk"}]},
+    {"episode":3, "title":"An Eye for an Appliance", "prompt":"An extra cosmic core is humming.",
+     "options":[{"line":"Return it to the watching forest.","flag":"forest","stability":14,"suspicion":-4,"news":"Forest blinks in gratitude","guest":"Puck"},
+                {"line":"Let Otto upgrade the toaster.","flag":"toast","stability":-18,"suspicion":17,"news":"Toast arrives before bread","guest":"Agent Claire"}]},
+    {"episode":4, "title":"Please Hold Forever", "prompt":"The clerk slides you a customs ledger.",
+     "options":[{"line":"Publish the smuggling routes.","flag":"expose","stability":12,"suspicion":21,"news":"Compliance investigates itself","guest":"Agent Claire"},
+                {"line":"Trade the ledger for a clean record.","flag":"trade","stability":-15,"suspicion":-8,"news":"Nothing happened, says ledger","guest":"Clerk"}]}
+  ]
+}

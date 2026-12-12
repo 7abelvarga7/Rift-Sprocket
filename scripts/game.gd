@@ -15,6 +15,14 @@ var channel := 0
 var focus := ""
 var slot := 0
 var spin := 0.0
+const Worlds = preload("res://scripts/worlds.gd")
+const Episodes = preload("res://scripts/episodes.gd")
+var story := Episodes.new()
+var planet: Worlds
+var selected := 1
+var salvage := 0
+var scanned := false
+var descent := 0.0
 var camera := Camera3D.new()
 var env := Environment.new()
 var hud := Overlay.new()
@@ -97,7 +105,7 @@ func start_intro() -> void:
 	ship.position = Vector3(Gorge.river(106),10,106)
 	ship.speed = 14
 	help_text = "W S   Thrust    A D   Turn    Space / Ctrl   Altitude    Shift   Boost    LMB   Fire    RMB   Shield    Enter   Skip"
-	say("BENNY   /   We have sixty seconds of warranty left.",5)
+	story.cue("cold",true)
 	fly(0.0)
 
 func home() -> void:
@@ -114,7 +122,13 @@ func home() -> void:
 	walker.position = Vector3(5,0,17)
 	walker.step(0,Vector2.ZERO,false,false,yard,camera)
 	help_text = ""
-	say("Earlier that summer in Oakhaven…",5)
+	if selected!=0:
+		say("Earlier that summer in Oakhaven…",5)
+		story.cue("home",true)
+	else:
+		yard.opened = true
+		walker.position = Vector3(19,0,4)
+		say("Oakhaven   /   Landing complete")
 
 func key(code: Key) -> float:
 	return float(Input.is_physical_key_pressed(code))
@@ -125,11 +139,19 @@ func fly(dt: float) -> void:
 	var next := ship.position + vel*dt
 	next.z = clampf(next.z,-325,325)
 	next.y = clampf(next.y,2.2,96)
+	var canyon := mode=="intro" or planet.id==1
+	if not canyon:
+		next.z = clampf(next.z,-141,141)
+		next.x = clampf(next.x,-119,119)
+		for obstacle in planet.obstacles:
+			if next.distance_to(obstacle)<5:
+				next = obstacle+(next-obstacle).normalized()*5.1
+				if ship.damage(9): story.cue("crash")
 	var center := Gorge.river(next.z)
-	if absf(next.x-center)>28 and next.y<53:
+	if canyon and absf(next.x-center)>28 and next.y<53:
 		next.x = center+signf(next.x-center)*28
 		if ship.damage(8):
-			say("OTTO   /   Those cliffs have right of way.")
+			story.cue("crash")
 	next.x = clampf(next.x,-180,180)
 	ship.position = next
 	var facing := Vector3.FORWARD.rotated(Vector3.UP,ship.heading)
@@ -148,7 +170,7 @@ func fly(dt: float) -> void:
 			return
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and ship.cooldown<=0:
 		var enemy := battle.nearest(next,facing)
-		battle.fire(next,enemy.position-next if enemy else facing)
+		battle.fire(next,enemy.position-next if enemy else facing,false,1+parts.items[7])
 		ship.cooldown = 0.23
 	if battle.tick(dt,next,true) and ship.damage(11):
 		say("BENNY   /   Right click. The button with the shield.",1.6)
@@ -156,7 +178,7 @@ func fly(dt: float) -> void:
 		ship.hull = 100
 		ship.energy = 100
 		say("OTTO   /   There goes the spare hull.",2.5)
-	camera.position = next-facing*11+Vector3.UP*5.1
+	camera.position = next-facing*11+Vector3.UP*(5.1+parts.items[0]*2.4)
 	camera.look_at(next+facing*4+Vector3.UP*1.3)
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -164,11 +186,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		walker.yaw -= event.relative.x*0.003
 		walker.pitch = clampf(walker.pitch+event.relative.y*0.003,-0.5,1.12)
 	if event is InputEventKey and event.pressed and not event.echo:
+		if panel=="map" and event.physical_keycode!=KEY_ESCAPE:
+			match event.physical_keycode:
+				KEY_UP, KEY_W: selected = posmod(selected-1,5)
+				KEY_DOWN, KEY_S: selected = posmod(selected+1,5)
+				KEY_ENTER: travel(selected)
+			return
 		if panel=="designer" and event.physical_keycode!=KEY_ESCAPE:
 			designer_key(event.physical_keycode)
 			return
 		match event.physical_keycode:
+			KEY_M:
+				if mode=="flight" and panel=="": open_map()
 			KEY_E:
+				if mode=="flight" and panel=="": link_anchor()
 				if mode=="home" and panel=="" and focus!="":
 					use_spot()
 			KEY_F3: profile = not profile
@@ -189,8 +220,14 @@ func _physics_process(dt: float) -> void:
 	if panel!="":
 		return
 	clock += dt
+	story.tick(dt)
 	notice_time -= dt
-	if mode=="intro":
+	if mode=="transit":
+		transit(dt)
+	elif mode=="flight":
+		mission_tick(dt)
+		fly(dt)
+	elif mode=="intro":
 		fly(dt)
 	elif mode=="home":
 		yard.tick(dt)
@@ -242,6 +279,7 @@ func use_spot() -> void:
 		"Reset":
 			yard.wrecked = false
 			say("PLAZA   /   Short-term memory restored to factory settings.")
+		"Launch": open_map()
 		"Shipyard": panel = "designer"
 		"Drain": say("DRAIN   /   Please stop looking. We pay rent.")
 		"Dot": say("DOT   /   Those clouds are on a subscription.")
@@ -283,3 +321,81 @@ func _process(dt: float) -> void:
 		var wanted := Input.MOUSE_MODE_CAPTURED if capture else Input.MOUSE_MODE_VISIBLE
 		if Input.mouse_mode!=wanted:
 			Input.mouse_mode = wanted
+
+func open_map() -> void:
+	panel = "map"
+	selected = clampi(story.choices.size(),1,4) if mode=="home" else 0
+
+func travel(destination: int) -> void:
+	selected = destination
+	panel = ""
+	mode = "transit"
+	timer = parts.transit_time()
+	title = "RIFT HIGHWAY"
+	help_text = "Binding coordinates   /   "+Worlds.NAMES[destination]
+	story.cue("jump",true)
+	reset_world(Color("242046"),false)
+	planet = Worlds.new()
+	world.add_child(planet)
+	planet.highway()
+	transit(0)
+
+func transit(dt: float) -> void:
+	timer -= dt
+	var progress := 1.0-timer/parts.transit_time()
+	planet.tick(dt,ship.position)
+	ship.position = Vector3(0,sin(progress*PI)*4,-progress*168)
+	camera.position = ship.position+Vector3(0,4,11)
+	camera.look_at(ship.position+Vector3.FORWARD*4)
+	if timer<=0:
+		if selected==0:
+			home()
+		else:
+			arrive(selected)
+
+func arrive(destination: int) -> void:
+	mode = "flight"
+	title = Worlds.NAMES[destination].to_upper()
+	reset_world(Color(Worlds.SKY[destination]),destination<3)
+	planet = Worlds.new()
+	world.add_child(planet)
+	planet.build(destination)
+	ship.position = Vector3(Gorge.river(65) if destination==1 else 0,27,65)
+	scanned = false
+	descent = 1.6
+	for i in 3:
+		battle.spawn(planet.anchor.position+Vector3((i-1)*7,1+i*2,24-i*5),false,3)
+	story.cue(str(destination),true)
+	help_text = "F   Tractor     LMB   Fire     RMB   Shield     E   Link anchor     M   Chart"
+	fly(0)
+
+func mission_tick(dt: float) -> void:
+	planet.tick(dt,ship.position)
+	if descent>0:
+		descent = maxf(descent-dt,0)
+		ship.position.y = 7+20*pow(descent/1.6,2+parts.items[8])
+	if key(KEY_F)>0:
+		for cargo in planet.pickups:
+			if cargo.position.distance_to(ship.position)<=parts.reach():
+				cargo.position = cargo.position.move_toward(ship.position,dt*25)
+				if cargo.position.distance_to(ship.position)<1.8:
+					planet.pickups.erase(cargo)
+					cargo.queue_free()
+					salvage += 1
+					ship.hull = minf(ship.hull+24,100)
+					story.cue("salvage")
+					say("SALVAGE   +1   /   Hull repaired",1.3)
+					break
+	if ship.position.distance_to(planet.anchor.position)<21 and battle.targets.is_empty():
+		if not scanned:
+			scanned = true
+			story.cue("scan")
+		help_text = "E   Link Anchor Resonator      M   Chart"
+
+func link_anchor() -> void:
+	if ship.position.distance_to(planet.anchor.position)>21:
+		say("Move within 21 m of the resonator")
+	elif not battle.targets.is_empty():
+		say("Clear the Compliance patrol first")
+	else:
+		say("Resonator linked")

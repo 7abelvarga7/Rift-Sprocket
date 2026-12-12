@@ -93,3 +93,32 @@ func _draw() -> void:
 		label(Vector2(90,815),game.Parts.HINTS[game.slot],22,INK)
 		label(Vector2(90,856),"Cruise   %d m/s     Turn   %.2f rad/s" % [s.top_speed,s.turn_rate],24,INK,true)
 		label(Vector2(90,899),"↑ ↓   Slot       ← →   Fit       Enter   Done",22,INK)
+	if game.mode=="flight" and game.panel=="":
+		var p: Vector3 = game.planet.anchor.position
+		target(p+Vector3.UP*4,CYAN,"Anchor  %d m" % p.distance_to(s.position))
+	if game.panel=="map":
+		card(Rect2(mid-Vector2(395,342),Vector2(790,684)),INK,28)
+		center(mid+Vector2(0,-249),"RIFT CHART",46,CYAN)
+		for i in 5:
+			var y := mid.y-152+i*80
+			if game.selected==i:
+				card(Rect2(mid.x-354,y-46,708,68),SUN)
+			label(Vector2(mid.x-311,y),"0%d    /    "%i+game.Worlds.NAMES[i],30,INK if game.selected==i else PAPER,true)
+		center(mid+Vector2(0,277),"↑ ↓   Choose     Enter   Jump     Esc   Back",23)
+	if game.story.speaker!="" and game.panel=="":
+		portrait(game.story.speaker,game.story.caption)
+
+func portrait(person: String, line: String) -> void:
+	var y := size.y-226
+	var robot := person in ["Benny","Clerk"]
+	var actor = preload("res://scripts/cast.gd")
+	var w := maxf(513,font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,25).x+200)
+	card(Rect2(42,y,w,120),INK,25)
+	card(Rect2(51,y+8,111,104),actor.coat(person,game.look),21,0)
+	if not robot:
+		draw_circle(Vector2(106,y+59),45,Color(actor.SKINS.get(person,"eeb17a")))
+		draw_arc(Vector2(106,y+61),40,PI+0.45,TAU-0.45,32,Color("aa7041") if person=="Otto" else INK,12,true)
+	var frame := 1 if sin(game.clock*24)>0 else 0
+	draw_texture_rect(actor.face(robot,"friendly",frame),Rect2(68,y+34,76,57),false)
+	label(Vector2(186,y+45),person.to_upper(),23,CYAN,true)
+	label(Vector2(186,y+87),line,25,PAPER)
