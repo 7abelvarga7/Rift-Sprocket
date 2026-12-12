@@ -23,6 +23,13 @@ var selected := 1
 var salvage := 0
 var scanned := false
 var descent := 0.0
+const Save = preload("res://scripts/checkpoint.gd")
+const Synth = preload("res://scripts/synth.gd")
+const Actor = preload("res://scripts/cast.gd")
+var sound := Synth.new()
+var benny: Actor
+var tarp: Node3D
+var campaign_active := false
 var camera := Camera3D.new()
 var env := Environment.new()
 var hud := Overlay.new()
@@ -41,6 +48,7 @@ var profile := false
 var clock := 0.0
 
 func _ready() -> void:
+	add_child(sound)
 	add_child(camera)
 	camera.current = true
 	camera.fov = 62
@@ -65,8 +73,19 @@ func _ready() -> void:
 	add_child(layer)
 	layer.add_child(hud)
 	hud.game = self
+	var saved := {} if DisplayServer.get_name()=="headless" else Save.read_save()
+	if not saved.is_empty():
+		story = saved.story
+		parts = saved.parts
+		look = saved.look
+		salvage = saved.salvage
+		sync_index = saved.sync
+		campaign_active = story.stage not in ["garage","wake"]
+		selected = 0
+		home()
+	else:
+		start_intro()
 	apply_sync()
-	start_intro()
 
 func apply_sync() -> void:
 	var modes := [DisplayServer.VSYNC_ENABLED,DisplayServer.VSYNC_ADAPTIVE,DisplayServer.VSYNC_DISABLED]
@@ -126,9 +145,9 @@ func home() -> void:
 		say("Earlier that summer in Oakhaven…",5)
 		story.cue("home",true)
 	else:
-		yard.opened = true
 		walker.position = Vector3(19,0,4)
 		say("Oakhaven   /   Landing complete")
+	setup_campaign()
 
 func key(code: Key) -> float:
 	return float(Input.is_physical_key_pressed(code))
@@ -171,8 +190,10 @@ func fly(dt: float) -> void:
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and ship.cooldown<=0:
 		var enemy := battle.nearest(next,facing)
 		battle.fire(next,enemy.position-next if enemy else facing,false,1+parts.items[7])
+		sound.play("zap")
 		ship.cooldown = 0.23
-	if battle.tick(dt,next,true) and ship.damage(11):
+	if battle.tick(dt,next,true):
+		sound.play("hurt" if ship.damage(11) else "pop")
 		say("BENNY   /   Right click. The button with the shield.",1.6)
 	if ship.hull<=0:
 		ship.hull = 100
@@ -186,6 +207,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		walker.yaw -= event.relative.x*0.003
 		walker.pitch = clampf(walker.pitch+event.relative.y*0.003,-0.5,1.12)
 	if event is InputEventKey and event.pressed and not event.echo:
+		sound.play("click")
+		if panel=="choice":
+			if event.physical_keycode in [KEY_1,KEY_2]: commit_branch(event.physical_keycode-KEY_1)
+			return
+		if panel=="ending":
+			if event.physical_keycode==KEY_ENTER: travel(0)
+			return
 		if panel=="map" and event.physical_keycode!=KEY_ESCAPE:
 			match event.physical_keycode:
 				KEY_UP, KEY_W: selected = posmod(selected-1,5)
@@ -203,11 +231,14 @@ func _unhandled_input(event: InputEvent) -> void:
 				if mode=="home" and panel=="" and focus!="":
 					use_spot()
 			KEY_F3: profile = not profile
-			KEY_ESCAPE: panel = "" if panel!="" else "pause"
+			KEY_ESCAPE:
+				if panel=="designer": checkpoint()
+				panel = "" if panel!="" else "pause"
 			KEY_V:
 				if panel=="pause":
 					sync_index = (sync_index+1)%3
 					apply_sync()
+					checkpoint()
 			KEY_Q:
 				if panel=="pause":
 					get_tree().quit()
@@ -220,7 +251,10 @@ func _physics_process(dt: float) -> void:
 	if panel!="":
 		return
 	clock += dt
-	story.tick(dt)
+	if story.tick(dt): sound.play("chirp",0.86 if story.speaker=="Otto" else 1.12)
+	var at_home := mode=="home"
+	var ambience := ("garage" if walker.position.distance_to(Yard.BAY)<10 else "") if at_home else "jet"
+	sound.ambient(ambience,ship.speed,at_home and walker.moving,dt)
 	notice_time -= dt
 	if mode=="transit":
 		transit(dt)
@@ -230,11 +264,14 @@ func _physics_process(dt: float) -> void:
 	elif mode=="intro":
 		fly(dt)
 	elif mode=="home":
+		for person in yard.people:
+			person.talking = person.who==story.speaker
 		yard.tick(dt)
 		walker.yaw += (key(KEY_LEFT)-key(KEY_RIGHT))*dt*2.2
 		var axis := Vector2(key(KEY_D)-key(KEY_A),key(KEY_S)-key(KEY_W))
 		walker.step(dt,axis,key(KEY_SHIFT)>0,key(KEY_SPACE)>0,yard,camera)
 		update_hint()
+		arena(dt)
 
 func update_hint() -> void:
 	focus = ""
@@ -252,6 +289,8 @@ func update_hint() -> void:
 func action_name() -> String:
 	match focus:
 		"Garage": return "Sneak into the garage"
+		"Breakfast": return "The Cost of Being Someone"
+		"Tarp": return {"wake":"Uncover Benny","wifi":"Connect Wi-Fi","patch":"Patch Benny"}.get(story.stage,"Benny")
 		"TV": return "Switch channel"
 		"Wardrobe": return "Change outfit"
 		"Shelf": return "Take lift down" if yard.revealed else "Slide tool rack"
@@ -261,8 +300,27 @@ func action_name() -> String:
 
 func use_spot() -> void:
 	match focus:
-		"Garage": yard.opened = true
+		"Garage":
+			yard.opened = true
+			if story.stage=="garage": advance("wake")
+		"Tarp":
+			campaign_active = true
+			match story.stage:
+				"wake": advance("wifi","wake")
+				"wifi": advance("plaza","wifi")
+				"patch": advance("shelf","fixed")
+				_: say("Benny   /   Co-pilot online")
+		"Vault":
+			if story.stage=="vault":
+				story.cue("vault",true)
+				panel = "choice"
+			else: say("OTTO   /   Archive secured")
+		"Claire","Greg","Maya": story.cue("dinner",true)
 		"Shelf":
+			if story.stage not in ["shelf","vault","anchors","finished"]:
+				say("Benny’s firmware holds the access key.")
+				return
+			if story.stage=="shelf": advance("vault")
 			if yard.revealed:
 				walker.position = Vector3(23,-12,-14)
 				walker.yaw = 0
@@ -270,16 +328,20 @@ func use_spot() -> void:
 		"Return lift": walker.position = Vector3(23,0,-11)
 		"TV":
 			channel = (channel+1)%3
-			yard.screen.text = ["CHANNEL 81\nLOCAL NEWS","AD   /   RENT A MOON\nTides sold separately","NEWS   /   ALL QUIET\nSuspiciously quiet"][channel]
+			yard.screen.text = ["CHANNEL 81\nLOCAL NEWS","AD   /   RENT A MOON\nTides sold separately","NEWS  /  81\n"+story.news][channel]
 			say(yard.screen.text.replace("\n","   •   "))
 		"Wardrobe":
 			look = (look+1)%4
 			walker.build(look)
 			rebuild_ship()
+			checkpoint()
 		"Reset":
+			if story.reset_town(): checkpoint()
 			yard.wrecked = false
 			say("PLAZA   /   Short-term memory restored to factory settings.")
-		"Launch": open_map()
+		"Launch":
+			if story.stage in ["anchors","finished"]: open_map()
+			else: say("Check the tarp or start breakfast in the kitchen.")
 		"Shipyard": panel = "designer"
 		"Drain": say("DRAIN   /   Please stop looking. We pay rent.")
 		"Dot": say("DOT   /   Those clouds are on a subscription.")
@@ -298,6 +360,7 @@ func rebuild_ship() -> void:
 	ship.parts = parts
 	ship.build(look)
 	ship.position = p
+	for member in ship.crew: member.visible = false
 
 func designer_key(code: Key) -> void:
 	match code:
@@ -306,7 +369,9 @@ func designer_key(code: Key) -> void:
 		KEY_A, KEY_LEFT, KEY_D, KEY_RIGHT:
 			parts.change(slot,-1 if code in [KEY_LEFT,KEY_A] else 1)
 			rebuild_ship()
-		KEY_ENTER: panel = ""
+		KEY_ENTER:
+			panel = ""
+			checkpoint()
 
 func _process(dt: float) -> void:
 	if panel=="designer":
@@ -333,6 +398,7 @@ func travel(destination: int) -> void:
 	timer = parts.transit_time()
 	title = "RIFT HIGHWAY"
 	help_text = "Binding coordinates   /   "+Worlds.NAMES[destination]
+	sound.play("rift")
 	story.cue("jump",true)
 	reset_world(Color("242046"),false)
 	planet = Worlds.new()
@@ -398,4 +464,99 @@ func link_anchor() -> void:
 	elif not battle.targets.is_empty():
 		say("Clear the Compliance patrol first")
 	else:
-		say("Resonator linked")
+		if story.stage!="anchors" or story.choices.size()!=planet.id:
+			say(story.objective())
+		elif planet.id==4:
+			story.finish()
+			checkpoint()
+			panel = "ending"
+		else:
+			panel = "choice"
+
+func checkpoint() -> void:
+	if DisplayServer.get_name()=="headless" or mode=="intro": return
+	if not Save.write_save(Save.encode(story,parts,look,salvage,sync_index)):
+		say("Could not write checkpoint",5)
+
+func setup_campaign() -> void:
+	for member in ship.crew:
+		member.visible = false
+	yard.opened = story.stage!="garage"
+	yard.revealed = story.stage in ["vault","anchors","finished"]
+	yard.wrecked = story.wrecked
+	yard.screen.text = "NEWS  /  81\n"+story.news
+	yard.spots["Breakfast"] = Vector3(-5,0,-10.6)
+	for i in story.guests.size():
+		yard.npc(story.guests[i],Vector3(0.5+i*1.2,0,-8.3))
+	var cloth := Art.new()
+	cloth.tube(Vector3.ZERO,Vector3.UP*1.81,0.85,Color("899cd5"),0.53,9)
+	tarp = cloth.make(yard,yard.spots.Tarp)
+	benny = yard.npc("Benny",yard.spots.Tarp)
+	yard.spots.erase("Benny")
+	refresh_benny()
+
+func refresh_benny() -> void:
+	tarp.visible = story.stage in ["garage","wake"]
+	benny.visible = not tarp.visible
+	benny.mood = {"wifi":"scanning","plaza":"rogue","patch":"dizzy"}.get(story.stage,"friendly")
+	if story.stage in ["plaza","patch"]:
+		benny.position = Yard.PLAZA+Vector3(0,0,-6)
+		yard.spots["Tarp"] = benny.position
+		benny.rotation.y = PI
+	else:
+		benny.position = Vector3(14,0,-2.6)
+		yard.spots["Tarp"] = benny.position
+		benny.rotation.y = 0
+
+func advance(stage: String, event := "") -> void:
+	story.stage = stage
+	if event!="": story.cue(event,true)
+	refresh_benny()
+	checkpoint()
+
+func arena(dt: float) -> void:
+	var p := walker.position+Vector3.UP
+	if story.stage!="plaza" or p.distance_to(Yard.PLAZA)>27:
+		walker.force_field.visible = false
+		return
+	if battle.targets.is_empty():
+		battle.spawn(Yard.PLAZA+Vector3(0,2.4,4),true,22)
+		story.cue("boss")
+	ship.step(dt,0,0,0,false,Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))
+	walker.force_field.visible = ship.guarded
+	help_text = "VR GOO    /    LMB   Pulse      RMB   Hex shield      A D   Dodge"
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and ship.cooldown<=0:
+		battle.fire(p,battle.targets[0].position-p)
+		sound.play("zap")
+		ship.cooldown = 0.26
+	if battle.tick(dt,p,false):
+		sound.play("hurt" if ship.damage(24) else "pop")
+	if ship.hull<=0:
+		ship.hull = 100
+		walker.position = Vector3(2,0,25)
+		say("Try again. The shield needs time to recharge.")
+	elif battle.targets.is_empty():
+		yard.wrecked = true
+		story.wrecked = true
+		story.suspicion += 17
+		walker.force_field.visible = false
+		advance("patch","patch")
+
+func commit_branch(index: int) -> void:
+	if not story.choose(story.choices.size(),index): return
+	panel = ""
+	story.stage = "anchors"
+	if mode=="home":
+		yard.screen.text = "NEWS  /  81\n"+story.news
+		yard.npc(story.guests.back(),Vector3(0.5,0,-8.3))
+	say(story.objective()+"   /   "+("Return to the launch pad" if mode=="home" else "M   Chart"),5)
+	checkpoint()
+
+func campaign_goal() -> Vector3:
+	match story.stage:
+		"garage": return Yard.DOOR
+		"wake","wifi","patch": return benny.position
+		"plaza": return Yard.PLAZA
+		"shelf": return Yard.LIFT
+		"vault": return Yard.VAULT if walker.position.y<0 else Yard.LIFT
+	return yard.spots["Return lift"] if walker.position.y<0 else yard.spots.Launch

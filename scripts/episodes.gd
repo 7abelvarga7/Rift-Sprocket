@@ -51,3 +51,63 @@ func choose(index: int, option: int) -> bool:
 	news = effect.news
 	cue("safe" if option==0 else "risk",true)
 	return true
+
+const STAGES := ["garage","wake","wifi","plaza","patch","shelf","vault","anchors","finished"]
+const OBJECTIVES := {
+	"garage":"Sneak into the garage","wake":"Uncover the CRT","wifi":"Connect Benny to Wi-Fi",
+	"plaza":"Stop the VR goo","patch":"Patch Benny","shelf":"Find the tool rack",
+	"vault":"Read Otto’s vault log","finished":"Free exploration"}
+const ENDINGS := [
+	["Quiet Hours","The sky seals up. Benny gets Saturdays off. Otto teaches the toaster to apologize."],
+	["Open House","The universe holds. Oakhaven is a tourist stop. Claire charges admission at the mailbox."],
+	["Second Breakfast","Time folds in half. Alex has to spend the summer here twice. The toast is perfect."]]
+var stage := "garage"
+var wrecked := false
+var reset_used := false
+var ending := -1
+
+func objective() -> String:
+	if stage=="anchors":
+		return ["","Link the Gorge anchor","Link the Mire anchor","Link the Bazaar anchor","Seal the Edge"][choices.size()]
+	return OBJECTIVES[stage]
+
+func finish() -> void:
+	if stage!="anchors" or choices.size()!=4: return
+	ending = 2 if stability<50 else (1 if suspicion>=33 else 0)
+	stage = "finished"
+
+func reset_town() -> bool:
+	if not wrecked or reset_used: return false
+	wrecked = false
+	reset_used = true
+	suspicion = maxi(suspicion-7,0)
+	return true
+
+func restore(source: Dictionary) -> bool:
+	if source.get("version")!=1 or not source.get("stage") in STAGES:
+		return false
+	if typeof(source.get("flags"))!=TYPE_ARRAY or source.flags.size()>4:
+		return false
+	if (source.stage in ["anchors","finished"])!= (source.flags.size()>0):
+		return false
+	if source.stage=="finished" and source.flags.size()!=4:
+		return false
+	if typeof(source.get("reset"))!=TYPE_BOOL or (source.reset and STAGES.find(source.stage)<4):
+		return false
+	stage = source.stage
+	if STAGES.find(stage)>=4:
+		wrecked = true
+		suspicion += 17
+		if source.reset: reset_town()
+	for i in source.flags.size():
+		var index := -1
+		for option in 2:
+			if source.flags[i]==data.choices[i].options[option].flag: index = option
+		if not choose(i,index): return false
+	if stage=="finished":
+		stage = "anchors"
+		finish()
+	lines.clear()
+	speaker = ""
+	caption = ""
+	return true

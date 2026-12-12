@@ -105,6 +105,26 @@ func _draw() -> void:
 				card(Rect2(mid.x-354,y-46,708,68),SUN)
 			label(Vector2(mid.x-311,y),"0%d    /    "%i+game.Worlds.NAMES[i],30,INK if game.selected==i else PAPER,true)
 		center(mid+Vector2(0,277),"↑ ↓   Choose     Enter   Jump     Esc   Back",23)
+	if game.panel=="" and game.mode in ["home","flight"]:
+		if game.mode=="home" and game.campaign_active and game.story.stage!="finished":
+			target(game.campaign_goal()+Vector3.UP*2.5,CYAN,game.story.objective())
+		if game.campaign_active:
+			card(Rect2(size.x-472,32,438,64),INK)
+			label(Vector2(size.x-453,74),"Stability %d    Suspicion %d    Scrap %d" % [game.story.stability,game.story.suspicion,game.salvage],21,CYAN,true)
+	if game.panel in ["choice","ending"]:
+		card(Rect2(mid-Vector2(692,246),Vector2(1384,492)),INK,30)
+		if game.panel=="choice":
+			var branch: Dictionary = game.story.data.choices[game.story.choices.size()]
+			center(mid-Vector2(0,144),branch.title,42,SUN)
+			center(mid-Vector2(0,64),branch.prompt,29)
+			for i in 2:
+				center(mid+Vector2(0,32+i*68),str(i+1)+"    "+branch.options[i].line,27,CYAN)
+			center(mid+Vector2(0,197),"Choose once. This decision is saved.",22)
+		else:
+			var result: Array = game.story.ENDINGS[game.story.ending]
+			center(mid-Vector2(0,100),result[0],41,SUN)
+			center(mid,result[1],23)
+			center(mid+Vector2(0,118),"Enter   Return to Oakhaven",26,CYAN)
 	if game.story.speaker!="" and game.panel=="":
 		portrait(game.story.speaker,game.story.caption)
 
@@ -119,6 +139,6 @@ func portrait(person: String, line: String) -> void:
 		draw_circle(Vector2(106,y+59),45,Color(actor.SKINS.get(person,"eeb17a")))
 		draw_arc(Vector2(106,y+61),40,PI+0.45,TAU-0.45,32,Color("aa7041") if person=="Otto" else INK,12,true)
 	var frame := 1 if sin(game.clock*24)>0 else 0
-	draw_texture_rect(actor.face(robot,"friendly",frame),Rect2(68,y+34,76,57),false)
+	draw_texture_rect(actor.face(robot,game.benny.mood if person=="Benny" and game.mode=="home" else "friendly",frame),Rect2(68,y+34,76,57),false)
 	label(Vector2(186,y+45),person.to_upper(),23,CYAN,true)
 	label(Vector2(186,y+87),line,25,PAPER)

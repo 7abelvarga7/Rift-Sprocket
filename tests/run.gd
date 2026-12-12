@@ -71,6 +71,45 @@ func run() -> void:
 	check(g.mode=="home" and g.yard.opened,"return to Earth")
 	check(g.story.choose(0,0) and not g.story.choose(0,1),"one choice per episode")
 	check(g.story.choices==["free"] and g.story.speaker=="Toby","reactive line and flag")
+	check(g.sound.library.size()==9 and g.sound.library["rift"].data.size()>20000,"PCM effects")
+	g.story = Game.Episodes.new()
+	g.setup_campaign()
+	g.focus = "Garage"
+	g.use_spot()
+	g.focus = "Tarp"
+	g.use_spot()
+	check(g.benny.mood=="scanning","scan")
+	g.use_spot()
+	check(g.benny.mood=="rogue","wifi")
+	g.walker.position = Game.Yard.PLAZA
+	g.arena(0.1)
+	g.battle.fire(g.battle.targets[0].position,Vector3.FORWARD,false,30)
+	g.arena(0.01)
+	check(g.story.wrecked and g.story.stage=="patch","goo defeated")
+	g.use_spot()
+	g.focus = "Shelf"
+	g.use_spot()
+	g.use_spot()
+	check(g.walker.position.y==-12,"vault lift")
+	g.focus = "Vault"
+	g.use_spot()
+	check(g.panel=="choice","ledger")
+	g.commit_branch(0)
+	var saved := Game.Save.encode(g.story,g.parts,2,13,1)
+	var restored := Game.Save.decode(saved)
+	check(restored.story.choices==["free"] and restored.parts.items==g.parts.items and restored.story.wrecked,"save round trip")
+	check(Game.Save.decode(saved.replace("free","bad")).is_empty(),"reject unknown flag")
+	check(g.story.reset_town() and not g.story.reset_town(),"reset once")
+	var endings := {}
+	for route in 16:
+		var story := Game.Episodes.new()
+		story.stage = "anchors"
+		story.suspicion += 17
+		for i in 4:
+			story.choose(i,(route>>i)&1)
+		story.finish()
+		endings[story.ending] = true
+	check(endings.size()==3,"three reachable endings")
 	g.queue_free()
 	await process_frame
 	print("%d checks, %d failures" % [checks,failures])
