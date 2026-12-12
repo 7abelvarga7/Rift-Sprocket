@@ -1,6 +1,8 @@
 extends Node3D
 const Art = preload("res://scripts/ink_mesh.gd")
 const Actor = preload("res://scripts/cast.gd")
+const Parts = preload("res://scripts/parts.gd")
+var parts := Parts.new()
 const AQUA := Color("62f3ff")
 var jets: Array[Node3D] = []
 var crew: Array[Actor] = []
@@ -18,7 +20,30 @@ var turn_rate := 1.65
 
 func build(look := 0) -> void:
 	var b := Art.new()
-	var paint := Color("ff6851")
+	var m := parts.items
+	top_speed = parts.speed()
+	turn_rate = parts.turn()
+	var paint := Color(Parts.PAINT[m[4]])
+	var accent := Color(Parts.PAINT[(m[4]+2)%4])
+	if m[0]:
+		b.tube(Vector3(0,2.36,0),Vector3(0,2.56,0),0.54,paint,0.38)
+		b.tube(Vector3(0,2.5,0),Vector3(0,3.19,0),0.058,AQUA)
+	for side: int in [-1,1]:
+		var x := side*1.39
+		if m[1]:
+			b.tri(Vector3(x,0,-2),Vector3(side*4.2,0,1.78),Vector3(x,0,1.6),paint)
+		b.box(Vector3(side*2.81,0.125,0.61),Vector3(0.34,0.07,1.06),accent,Basis(Vector3.UP,-side*0.28))
+		b.tube(Vector3(x,-0.23,-0.7),Vector3(x,-0.23,-2.33),0.14,Color("394160"))
+		if m[7]:
+			b.tube(Vector3(x,-0.53,-0.77),Vector3(x,-0.53,-2.47),0.12,AQUA)
+		if m[3]:
+			for row in 3:
+				b.tube(Vector3(side*1.91,0.07,-0.4+0.23*row),Vector3(side*1.91,0.07,-0.29+0.23*row),0.64,accent)
+		if m[8]:
+			b.tube(Vector3(x,0.13,1.22),Vector3(x,1.54,1.84),0.14,Color("ff4dab"),0.035)
+	b.tube(Vector3(0,-0.45,0),Vector3(0,-0.93,0),0.45,AQUA,0.57+m[5]*0.3)
+	if m[6]:
+		b.tube(Vector3(0,0.24,0),Vector3(0,0.32,0),2.2,AQUA,-1,6)
 	b.ball(Vector3.ZERO,Vector3(2.62,0.57,2.17),paint,32,12)
 	b.tube(Vector3(0,-0.24,0),Vector3(0,0.12,0),2.26,Color("332e46"),2.47,32)
 	b.tube(Vector3(0,0.11,0),Vector3(0,0.23,0),2.43,Color("ffdda1"),2.19,32)
@@ -30,6 +55,8 @@ func build(look := 0) -> void:
 		b.box(Vector3(s*2.39,0,0.5),Vector3(2.09,0.22,1.03),paint,Basis(Vector3.UP,-s*0.28))
 		b.box(Vector3(s*3.26,0.18,0.76),Vector3(0.14,0.73,1.04),Color("ffd45d"),Basis(Vector3.FORWARD,s*0.46))
 		var j := Art.new()
+		if m[2]:
+			j.tube(Vector3(0,0,0.91),Vector3(0,0,1.04),0.74,paint)
 		j.tube(Vector3(0,0,-1.26),Vector3(0,0,1.15),0.52,Color("fcead4"),0.63,18)
 		j.tube(Vector3(0,0,0.61),Vector3(0,0,1.34),0.66,Color("504362"),0.54,18)
 		j.tube(Vector3(0,0,1.345),Vector3(0,0,1.45),0.47,AQUA,0.37,18)
@@ -78,7 +105,7 @@ static func shield(parent: Node3D, radius: float, height: float) -> MeshInstance
 func step(dt: float, throttle: float, steer: float, lift: float, boost: bool, guard: bool) -> Vector3:
 	guarded = guard and energy>0.0
 	var fast := boost and energy>0.0
-	energy = clampf(energy+dt*(-25.0 if guarded else (-16.0 if fast else 13.0)),0,100)
+	energy = clampf(energy+dt*((-25.0+parts.items[6]*10) if guarded else (-16.0 if fast else 13.0)),0,100)
 	var desired := throttle*top_speed*(2.2 if fast else 1.0)
 	speed = move_toward(speed,desired,dt*(36 if fast else 23))
 	heading -= steer*dt*turn_rate

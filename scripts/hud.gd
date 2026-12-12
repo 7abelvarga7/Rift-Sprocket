@@ -81,3 +81,15 @@ func _draw() -> void:
 		center(mid+Vector2(0,-26),"V    VSync    ‹  "+["On","Adaptive","Off"][game.sync_index]+"  ›",29,INK)
 		center(mid+Vector2(0,30),"F3    Performance overlay",25,INK)
 		center(mid+Vector2(0,112),"Esc   Resume        Q   Quit",25,INK)
+	if game.panel=="designer":
+		card(Rect2(46,176,644,762),PAPER,28)
+		label(Vector2(86,249),"SHIPYARD   /   01",39,INK,true)
+		for i in game.Parts.SLOTS.size():
+			var y: int = 314+i*55
+			if game.slot==i:
+				card(Rect2(70,y-36,596,50),SUN,12,3)
+			label(Vector2(90,y),game.Parts.SLOTS[i],25,INK,true)
+			label(Vector2(384,y),"‹  "+game.Parts.OPTIONS[i][game.parts.items[i]]+"  ›",25,INK)
+		label(Vector2(90,815),game.Parts.HINTS[game.slot],22,INK)
+		label(Vector2(90,856),"Cruise   %d m/s     Turn   %.2f rad/s" % [s.top_speed,s.turn_rate],24,INK,true)
+		label(Vector2(90,899),"↑ ↓   Slot       ← →   Fit       Enter   Done",22,INK)

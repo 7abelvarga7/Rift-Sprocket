@@ -35,6 +35,29 @@ func run() -> void:
 	g.timer = 0.01
 	g.fly(0.02)
 	check(g.mode=="home","flashback")
+	check(not g.yard.can_step(Vector3(19,0,2)),"door collision")
+	g.walker.position = Vector3(19,0,3)
+	g.update_hint()
+	g.use_spot()
+	g.yard.tick(1)
+	check(g.yard.opened and g.yard.can_step(Vector3(19,0,2)),"garage opens")
+	g.walker.position = Vector3(8,0,-0.6)
+	for i in 106:
+		g.walker.step(1.0/60,Vector2.UP,false,false,g.yard,g.camera)
+	check(is_equal_approx(g.walker.position.y,4),"stairs to the upstairs landing")
+	g.walker.position = Vector3(18,0,-0.7)
+	g.update_hint()
+	g.use_spot()
+	check(g.panel=="designer","yard terminal")
+	for i in 9:
+		g.slot = i
+		g.designer_key(KEY_RIGHT)
+	check(g.ship.top_speed>28 and g.ship.turn_rate>1.65 and g.parts.reach()==18,"all parts and handling")
+	g.designer_key(KEY_ENTER)
+	g.yard.wrecked = true
+	g.focus = "Reset"
+	g.use_spot()
+	check(not g.yard.wrecked,"town reset")
 	g.queue_free()
 	await process_frame
 	print("%d checks, %d failures" % [checks,failures])
