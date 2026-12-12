@@ -30,6 +30,8 @@ var sound := Synth.new()
 var benny: Actor
 var tarp: Node3D
 var campaign_active := false
+const Episode = preload("res://src/episodes/ep1_cost_of_being_someone/episode.gd")
+var episode: Episode
 var camera := Camera3D.new()
 var env := Environment.new()
 var hud := Overlay.new()
@@ -85,6 +87,7 @@ func _ready() -> void:
 		home()
 	else:
 		start_intro()
+	episode = Episode.new(self)
 	apply_sync()
 
 func apply_sync() -> void:
@@ -203,6 +206,7 @@ func fly(dt: float) -> void:
 	camera.look_at(next+facing*4+Vector3.UP*1.3)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if episode and episode.key_event(event): return
 	if event is InputEventMouseMotion and mode=="home" and panel=="":
 		walker.yaw -= event.relative.x*0.003
 		walker.pitch = clampf(walker.pitch+event.relative.y*0.003,-0.5,1.12)
@@ -252,6 +256,12 @@ func _physics_process(dt: float) -> void:
 		return
 	clock += dt
 	if story.tick(dt): sound.play("chirp",0.86 if story.speaker=="Otto" else 1.12)
+	if mode=="episode":
+		notice_time -= dt
+		if episode.stage!="drive":
+			sound.ambient("jet" if episode.stage in ["ram","launch","broadcast"] else "",ship.speed,walker.moving and walker.visible,dt)
+		episode.tick(dt)
+		return
 	var at_home := mode=="home"
 	var ambience := ("garage" if walker.position.distance_to(Yard.BAY)<10 else "") if at_home else "jet"
 	sound.ambient(ambience,ship.speed,at_home and walker.moving,dt)
@@ -271,7 +281,7 @@ func _physics_process(dt: float) -> void:
 		var axis := Vector2(key(KEY_D)-key(KEY_A),key(KEY_S)-key(KEY_W))
 		walker.step(dt,axis,key(KEY_SHIFT)>0,key(KEY_SPACE)>0,yard,camera)
 		update_hint()
-		arena(dt)
+		if episode.stage!="garage": arena(dt)
 
 func update_hint() -> void:
 	focus = ""
@@ -279,6 +289,8 @@ func update_hint() -> void:
 	for id: String in yard.spots:
 		var dist := walker.position.distance_to(yard.spots[id])
 		if id=="Garage" and yard.opened: continue
+		if id=="Breakfast" and episode.stage!="": continue
+		if id=="Tarp" and not yard.opened: continue
 		if dist<closest:
 			closest = dist
 			focus = id
@@ -289,7 +301,7 @@ func update_hint() -> void:
 func action_name() -> String:
 	match focus:
 		"Garage": return "Sneak into the garage"
-		"Breakfast": return "The Cost of Being Someone"
+		"Breakfast": return "Resume Episode 1" if episode.resume_at else "The Cost of Being Someone"
 		"Tarp": return {"wake":"Uncover Benny","wifi":"Connect Wi-Fi","patch":"Patch Benny"}.get(story.stage,"Benny")
 		"TV": return "Switch channel"
 		"Wardrobe": return "Change outfit"
@@ -300,6 +312,7 @@ func action_name() -> String:
 
 func use_spot() -> void:
 	match focus:
+		"Breakfast": episode.breakfast()
 		"Garage":
 			yard.opened = true
 			if story.stage=="garage": advance("wake")
@@ -340,7 +353,8 @@ func use_spot() -> void:
 			yard.wrecked = false
 			say("PLAZA   /   Short-term memory restored to factory settings.")
 		"Launch":
-			if story.stage in ["anchors","finished"]: open_map()
+			if episode.stage=="garage": episode.board_ship()
+			elif story.stage in ["anchors","finished"]: open_map()
 			else: say("Check the tarp or start breakfast in the kitchen.")
 		"Shipyard": panel = "designer"
 		"Drain": say("DRAIN   /   Please stop looking. We pay rent.")
@@ -382,7 +396,7 @@ func _process(dt: float) -> void:
 	else:
 		camera.h_offset = 0
 	if DisplayServer.get_name()!="headless":
-		var capture := panel=="" and mode=="home"
+		var capture := panel=="" and (mode=="home" or (mode=="episode" and not episode.drawing))
 		var wanted := Input.MOUSE_MODE_CAPTURED if capture else Input.MOUSE_MODE_VISIBLE
 		if Input.mouse_mode!=wanted:
 			Input.mouse_mode = wanted

@@ -48,15 +48,23 @@ func target(p: Vector3, color: Color, name_tag: String) -> void:
 func _draw() -> void:
 	if not game or not game.ship:
 		return
+	self_modulate.a = 1.0
+	if game.episode and game.panel=="" and game.mode in ["home","episode"]:
+		var ep = game.episode
+		if ep.stage=="drive":
+			self_modulate.a = maxf(ep.rules.hud_alpha,ep.rules.receipt_alpha)
+		ep.overlay(self)
+		if ep.stage=="drive" or ep.drawing: return
 	var mid := size*0.5
 	var s = game.ship
-	card(Rect2(34,32,405,112),INK,22)
-	label(Vector2(56,70),game.title,26,SUN,true)
-	for i in 2:
-		label(Vector2(56,100+i*26),["HULL","CELL"][i],17,PAPER,true)
-		var pct: float = [s.hull,s.energy][i]
-		draw_rect(Rect2(121,86+i*26,286,14),Color("554969"))
-		draw_rect(Rect2(121,86+i*26,2.86*pct,14),[HOT,CYAN][i])
+	if game.mode!="episode" and (not game.episode or game.episode.stage!="garage"):
+		card(Rect2(34,32,405,112),INK,22)
+		label(Vector2(56,70),game.title,26,SUN,true)
+		for i in 2:
+			label(Vector2(56,100+i*26),["HULL","CELL"][i],17,PAPER,true)
+			var pct: float = [s.hull,s.energy][i]
+			draw_rect(Rect2(121,86+i*26,286,14),Color("554969"))
+			draw_rect(Rect2(121,86+i*26,2.86*pct,14),[HOT,CYAN][i])
 	if game.mode=="intro":
 		card(Rect2(size.x-320,32,286,76),SUN,21)
 		center(Vector2(size.x-177,81),"HOLD OUT    %02d" % ceili(game.timer),29,INK)
@@ -106,7 +114,7 @@ func _draw() -> void:
 			label(Vector2(mid.x-311,y),"0%d    /    "%i+game.Worlds.NAMES[i],30,INK if game.selected==i else PAPER,true)
 		center(mid+Vector2(0,277),"↑ ↓   Choose     Enter   Jump     Esc   Back",23)
 	if game.panel=="" and game.mode in ["home","flight"]:
-		if game.mode=="home" and game.campaign_active and game.story.stage!="finished":
+		if game.mode=="home" and game.episode.stage=="" and game.campaign_active and game.story.stage!="finished":
 			target(game.campaign_goal()+Vector3.UP*2.5,CYAN,game.story.objective())
 		if game.campaign_active:
 			card(Rect2(size.x-472,32,438,64),INK)

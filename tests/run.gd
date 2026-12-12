@@ -115,6 +115,10 @@ func run() -> void:
 		story.finish()
 		endings[story.ending] = true
 	check(endings.size()==3,"three reachable endings")
+	var chapter := preload("res://tests/episode.gd").new()
+	chapter.assert_ok = check
+	chapter.unit()
+	await chapter.journey(g)
 	g.queue_free()
 	await process_frame
 	print("%d checks, %d failures" % [checks,failures])
