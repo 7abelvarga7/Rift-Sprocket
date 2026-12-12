@@ -60,7 +60,7 @@ const OBJECTIVES := {
 const ENDINGS := [
 	["Quiet Hours","The sky seals up. Benny gets Saturdays off. Otto teaches the toaster to apologize."],
 	["Open House","The universe holds. Oakhaven is a tourist stop. Claire charges admission at the mailbox."],
-	["Second Breakfast","Time folds in half. Alex has to spend the summer here twice. The toast is perfect."]]
+	["Second Breakfast","Time folds in half. Alex has to spend the holidays here twice. The toast is perfect."]]
 var stage := "garage"
 var wrecked := false
 var reset_used := false

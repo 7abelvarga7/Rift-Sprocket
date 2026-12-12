@@ -15,7 +15,7 @@ var limbs: Array[Node3D] = []
 var head: Node3D
 var eyes: Sprite3D
 var phase := 0.0
-var last_frame := -1
+var face_frame := ""
 static var faces: Dictionary = {}
 
 static func coat(person: String, look := 0) -> Color:
@@ -141,4 +141,7 @@ func animate(dt: float, speed: float) -> void:
 		limbs[i].rotation.x = stride*(1 if i in [0,3] else -1)
 	head.position.y = 1.59+0.019*sin(phase*3)+absf(stride)*0.08
 	var frame := 2 if fmod(phase,3.7)>3.56 else int(talking and sin(phase*21)>0)
-	eyes.texture = face(who in ["Benny","Clerk"],mood,frame)
+	var key := mood+str(frame)
+	if face_frame!=key:
+		face_frame = key
+		eyes.texture = face(who in ["Benny","Clerk"],mood,frame)

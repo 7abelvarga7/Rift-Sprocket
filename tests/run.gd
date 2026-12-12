@@ -1,4 +1,5 @@
 extends SceneTree
+const Budget = preload("res://tests/budget.gd")
 const Ship = preload("res://scripts/ship.gd")
 const Game = preload("res://scripts/game.gd")
 var checks := 0
@@ -54,6 +55,10 @@ func run() -> void:
 		g.designer_key(KEY_RIGHT)
 	check(g.ship.top_speed>28 and g.ship.turn_rate>1.65 and g.parts.reach()==18,"all parts and handling")
 	g.designer_key(KEY_ENTER)
+	var batches := Budget.batches(g.world)
+	print("Oakhaven geometry instances: ",batches)
+	check(batches<220,"bounded Oakhaven geometry")
+	check(ProjectSettings.get_setting("display/window/vsync/vsync_mode")==DisplayServer.VSYNC_ENABLED,"VSync default")
 	g.yard.wrecked = true
 	g.focus = "Reset"
 	g.use_spot()

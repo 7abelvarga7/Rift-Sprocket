@@ -142,7 +142,7 @@ func home() -> void:
 	walker.step(0,Vector2.ZERO,false,false,yard,camera)
 	help_text = ""
 	if selected!=0:
-		say("Earlier that summer in Oakhaven…",5)
+		say("Earlier in Oakhaven…",5)
 		story.cue("home",true)
 	else:
 		walker.position = Vector3(19,0,4)
