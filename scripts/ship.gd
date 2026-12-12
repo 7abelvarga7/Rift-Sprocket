@@ -1,0 +1,101 @@
+extends Node3D
+const Art = preload("res://scripts/ink_mesh.gd")
+const Actor = preload("res://scripts/cast.gd")
+const AQUA := Color("62f3ff")
+var jets: Array[Node3D] = []
+var crew: Array[Actor] = []
+var shell: MeshInstance3D
+var speed := 0.0
+var heading := 0.0
+var tilt := 0.0
+var energy := 100.0
+var hull := 100.0
+var guarded := false
+var cooldown := 0.0
+var hit_time := 0.0
+var top_speed := 28.0
+var turn_rate := 1.65
+
+func build(look := 0) -> void:
+	var b := Art.new()
+	var paint := Color("ff6851")
+	b.ball(Vector3.ZERO,Vector3(2.62,0.57,2.17),paint,32,12)
+	b.tube(Vector3(0,-0.24,0),Vector3(0,0.12,0),2.26,Color("332e46"),2.47,32)
+	b.tube(Vector3(0,0.11,0),Vector3(0,0.23,0),2.43,Color("ffdda1"),2.19,32)
+	b.tube(Vector3(0,0.35,0),Vector3(0,0.54,0),1.76,Color("473856"),1.6,28)
+	for i in 14:
+		var a := TAU*i/14
+		b.ball(Vector3(sin(a)*2.31,0,cos(a)*2.31),Vector3(0.13,0.115,0.13),AQUA)
+	for s: int in [-1,1]:
+		b.box(Vector3(s*2.39,0,0.5),Vector3(2.09,0.22,1.03),paint,Basis(Vector3.UP,-s*0.28))
+		b.box(Vector3(s*3.26,0.18,0.76),Vector3(0.14,0.73,1.04),Color("ffd45d"),Basis(Vector3.FORWARD,s*0.46))
+		var j := Art.new()
+		j.tube(Vector3(0,0,-1.26),Vector3(0,0,1.15),0.52,Color("fcead4"),0.63,18)
+		j.tube(Vector3(0,0,0.61),Vector3(0,0,1.34),0.66,Color("504362"),0.54,18)
+		j.tube(Vector3(0,0,1.345),Vector3(0,0,1.45),0.47,AQUA,0.37,18)
+		j.ball(Vector3(0,0,1.474),Vector3(0.25,0.25,0.08),Color.WHITE)
+		jets.append(j.make(self,Vector3(s*1.91,0.07,0.52)))
+	b.make(self)
+	for i in 3:
+		var actor := Actor.new()
+		add_child(actor)
+		actor.build(["Otto","Alex","Benny"][i],look)
+		actor.position = Vector3((i-1)*0.75,0.47,0.26 if i!=1 else -0.23)
+		actor.scale *= 0.68
+		actor.rotation.y = PI
+		actor.head.rotation.y = PI if i != 1 else 0.0
+		crew.append(actor)
+	var dome := Art.new()
+	dome.ball(Vector3(0,0.49,0),Vector3(1.76,1.96,1.73),Color.WHITE,32,18)
+	Art.glass(dome.make(self),Color(0.34,0.93,1.0,0.19))
+	var streak := Art.new()
+	for i in 9:
+		var a := i*0.102
+		streak.tube(Vector3(-1.3*cos(a),0.49+1.43*sin(a),1.19),Vector3(-1.3*cos(a+0.102),0.49+1.43*sin(a+0.102),1.19),0.031,Color.WHITE)
+	streak.make(self)
+	shell = shield(self,4.25,1.0)
+	shell.visible = false
+
+static func shield(parent: Node3D, radius: float, height: float) -> MeshInstance3D:
+	var hex := Art.new()
+	for i in 6:
+		var t := i*TAU/6
+		var u := (i+1)*TAU/6
+		var a := Vector3(radius*cos(t),height,radius*sin(t))
+		var b := Vector3(radius*cos(u),height,radius*sin(u))
+		var h := Vector3.UP*radius*0.45
+		hex.tube(a-h,b-h,0.042,AQUA)
+		hex.tube(a+h,b+h,0.042,AQUA)
+		hex.tube(a-h,a+h,0.042,AQUA)
+		for k in 6:
+			var d := (b-a)*0.34
+			var v := (a+b)*0.5
+			var l := k*TAU/6
+			var m := (k+1)*TAU/6
+			hex.tube(v+d*cos(l)+h*sin(l)*0.8,v+d*cos(m)+h*sin(m)*0.8,0.025,AQUA, -1,5)
+	return hex.make(parent)
+
+func step(dt: float, throttle: float, steer: float, lift: float, boost: bool, guard: bool) -> Vector3:
+	guarded = guard and energy>0.0
+	var fast := boost and energy>0.0
+	energy = clampf(energy+dt*(-25.0 if guarded else (-16.0 if fast else 13.0)),0,100)
+	var desired := throttle*top_speed*(2.2 if fast else 1.0)
+	speed = move_toward(speed,desired,dt*(36 if fast else 23))
+	heading -= steer*dt*turn_rate
+	tilt = lerpf(tilt, lift*0.31,1-exp(-6*dt))
+	rotation = Vector3(tilt,heading,lerpf(rotation.z,-steer*0.39,1-exp(-6*dt)))
+	for j in jets:
+		j.rotation.x = tilt*1.7
+	shell.visible = guarded
+	cooldown = maxf(cooldown-dt,0)
+	hit_time = maxf(hit_time-dt,0)
+	for actor in crew:
+		actor.animate(dt,0)
+	return Vector3.FORWARD.rotated(Vector3.UP,heading)*speed+Vector3.UP*lift*16.0
+
+func damage(amount: float) -> bool:
+	if guarded or hit_time>0:
+		return false
+	hull = maxf(hull-amount,0.0)
+	hit_time = 0.55
+	return true

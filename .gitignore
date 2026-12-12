@@ -1,0 +1,5 @@
+.godot/
+*.uid
+*.tmp
+.local/
+build/
