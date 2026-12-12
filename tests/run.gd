@@ -76,7 +76,7 @@ func run() -> void:
 	check(g.mode=="home" and g.yard.opened,"return to Earth")
 	check(g.story.choose(0,0) and not g.story.choose(0,1),"one choice per episode")
 	check(g.story.choices==["free"] and g.story.speaker=="Toby","reactive line and flag")
-	check(g.sound.library.size()==9 and g.sound.library["rift"].data.size()>20000,"PCM effects")
+	check(g.sound.library.size()==10 and g.sound.library["rift"].data.size()>20000,"PCM effects")
 	g.story = Game.Episodes.new()
 	g.setup_campaign()
 	g.focus = "Garage"
@@ -119,6 +119,8 @@ func run() -> void:
 	chapter.assert_ok = check
 	chapter.unit()
 	await chapter.journey(g)
+	var routes := preload("res://tests/routes.gd").new()
+	routes.run(g,check)
 	g.queue_free()
 	await process_frame
 	print("%d checks, %d failures" % [checks,failures])

@@ -21,6 +21,7 @@ const VAULT := Vector3(23,-12,-33)
 var art := Art.new()
 var solids: Array[AABB] = []
 var people: Array[Actor] = []
+var ground_shade := Color("69b749")
 var spots := {}
 var gate: MeshInstance3D
 var shelf: MeshInstance3D
@@ -54,6 +55,8 @@ func npc(who: String, p: Vector3, angle := 0.0) -> Actor:
 	person.position = p
 	person.rotation.y = angle
 	people.append(person)
+	if art:
+		art.ball(p+Vector3.UP*0.067,Vector3(0.49,0.014,0.27),ground_shade if p.z>0 else Color("d1a374"),12,4)
 	spots[who] = p
 	return person
 
@@ -117,12 +120,28 @@ func residence() -> void:
 	art.box(Vector3(-5,1.94,-6.67),Vector3(3.49,1.89,0.07),Color("424683"))
 	screen = sign_text(Vector3(-5,1.95,-6.6),"CHANNEL 81\nLOCAL NEWS",0.006)
 	table(Vector3(-5,0,-10.61),4.32,2.3,1,GOLD)
+	window_at(Vector3(-5,2.3,-13.81),4.32)
+	for side in [-1,1]:
+		for j in 3:
+			var pos := Vector3(-5+side*(2.09+j*0.21),0,-13.47)
+			art.tube(pos+Vector3.UP*0.71,pos+Vector3.UP*3.62,0.21,Color("ff9d86"),0.17)
+		art.box(Vector3(-5+side*3.71,2.44,-13.74),Vector3(1.16,1.32,0.18),WOOD)
+		art.box(Vector3(-5+side*3.71,2.44,-13.63),Vector3(0.97,1.15,0.067),CREAM)
+		art.ball(Vector3(-5+side*3.71,2.44,-13.57),Vector3(0.34,0.37,0.06),GOLD)
+	art.box(Vector3(-5.97,1.44,-10.64),Vector3(0.49,0.87,0.32),Color("ed6555"))
+	art.ball(Vector3(-5.97,1.5,-10.46),Vector3(0.19,0.19,0.04),GOLD)
+	art.box(Vector3(-4,1.02,-10.62),Vector3(0.72,0.025,0.45),CREAM)
+	art.box(Vector3(-4,1.04,-10.62),Vector3(0.39,0.017,0.09),BRICK)
 	for i in 3:
 		for s in [-1,1]:
 			var p := Vector3(-6.44+i*1.48,0,-10.61+s*1.72)
 			table(p,0.85,0.82,0.57,Color("4e6883"))
 			art.box(p+Vector3(0,0.96,s*0.35),Vector3(0.81,1.08,0.16),WOOD)
 			art.tube(p+Vector3(0,1.01,-s*0.97),p+Vector3(0,1.06,-s*0.97),0.33,CREAM)
+			var bowl := p+Vector3(0,1.06,-s*0.97)
+			art.tube(bowl,bowl+Vector3.UP*0.18,0.14,GLASS if i%2 else CREAM,0.29)
+			art.tube(bowl+Vector3.UP*0.181,bowl+Vector3.UP*0.201,0.257,Color("d7894a"))
+			art.tube(bowl+Vector3.UP*0.21,bowl+Vector3(0.31,0.45,0),0.019,DARK)
 	for i in 5:
 		var x := 0.45+i*1.59
 		solid(Vector3(x,0.61,-13.2),Vector3(1.57,1.22,1.45),Color("6fc2af"))

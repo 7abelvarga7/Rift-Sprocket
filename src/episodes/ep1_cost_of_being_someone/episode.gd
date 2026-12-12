@@ -33,12 +33,9 @@ var last := Vector2(-1,-1)
 var marker := Vector3.ZERO
 var action := ""
 var resume_at := 0
-var answer_time := 0.0
 var rain := 0.0
-var before := 0
-var pressed := {}
-var music := 0.0
-var boarded := false
+var road_offset := 0.0
+var music := preload("song.gd").new()
 var passage: Node3D
 var flags := {"capacitor":false,"coil":false}
 var artwork: Image
@@ -49,12 +46,12 @@ func _init(game: Node) -> void:
 	data = JSON.parse_string(FileAccess.get_file_as_string("res://src/episodes/ep1_cost_of_being_someone/story.json"))
 	for id: String in data.events:
 		g.story.data.events["ep1_"+id] = data.events[id]
-	if DisplayServer.get_name()!="headless" and FileAccess.file_exists(FILE):
+	if not g.transient and FileAccess.file_exists(FILE):
 		resume_at = clampi(FileAccess.get_file_as_string(FILE).to_int(),0,6)
 
 func record(which: int) -> void:
 	resume_at = which
-	if DisplayServer.get_name()=="headless": return
+	if g.transient: return
 	var f := FileAccess.open(FILE,FileAccess.WRITE)
 	if f: f.store_string(str(which))
 	else: g.say("Could not store episode checkpoint")
@@ -91,13 +88,15 @@ func breakfast() -> void:
 				band.box(Vector3.ZERO,Vector3(0.18,0.13,0.21),Set.PINK)
 				props_band = band.make(actor.limbs[1],Vector3(-0.07,-0.4,0))
 	g.walker.visible = false
-	g.camera.position = Vector3(-4.8,2.84,-7.89)
-	g.camera.look_at(Vector3(-5,1.27,-11.62))
+	g.camera.fov = 76
+	g.camera.position = Vector3(-5,2.5,-7.74)
+	g.camera.look_at(Vector3(-5,1.43,-11.62))
 	change("breakfast")
 
 var props_band: Node3D
 
 func finish_meal() -> void:
+	g.camera.fov = 62
 	g.mode = "home"
 	g.title = "OAKHAVEN"
 	g.walker.visible = true
@@ -114,7 +113,7 @@ func board_ship() -> void:
 	g.walker.visible = false
 	g.yard.opened = true
 	g.yard.gate.visible = false
-	g.ship.position = Vector3(19,3,5)
+	g.ship.position = Yard.BAY+Vector3.UP*1.33
 	g.ship.heading = PI
 	g.ship.rotation.y = PI
 	g.ship.speed = 0
@@ -135,11 +134,24 @@ func board_ship() -> void:
 	launch_tick(0)
 
 func launch_tick(dt: float) -> void:
+	if g.ship.position.distance_to(MARKS.launch)<8.3:
+		enter(1)
+		return
+	if age<2.25 and g.key(KEY_W)==0:
+		var t := smoothstep(0.0,2.25,age)
+		g.ship.position = (Yard.BAY+Vector3.UP*1.33).lerp(Vector3(19,3,12.9),t)
+		g.ship.position.y += sin(t*PI)*0.72
+		g.camera.position = Vector3(23,3.68,10.3).lerp(Vector3(24.3,5.73,19.1),t)
+		g.camera.look_at(g.ship.position+Vector3.UP*0.66)
+		g.help_text = "Shipyard lift    /    W   Take control"
+		return
+	age = maxf(age,2.25)
 	var velocity: Vector3 = g.ship.step(dt,g.key(KEY_W)-g.key(KEY_S),g.key(KEY_D)-g.key(KEY_A),g.key(KEY_SPACE)-g.key(KEY_CTRL),g.key(KEY_SHIFT)>0,false)
-	g.ship.position = (g.ship.position+velocity*dt).clamp(Vector3(-4,2.4,4.8),Vector3(42,18,63))
+	g.ship.position = (g.ship.position+velocity*dt).clamp(Vector3(-4,2.4,12.9),Vector3(42,18,63))
 	var facing: Vector3 = Vector3.FORWARD.rotated(Vector3.UP,g.ship.heading)
 	g.camera.position = g.ship.position-facing*10+Vector3.UP*4.57
 	g.camera.position.z = maxf(2.8,g.camera.position.z)
+	g.camera.position.y -= 0.84
 	g.camera.look_at(g.ship.position+facing*4+Vector3.UP)
 	passage.rotation.z += dt*0.18
 	g.help_text = "W   Thrust     A D   Turn     Space / Ctrl   Altitude     Shift   Boost"
@@ -151,7 +163,6 @@ func enter(which: int) -> void:
 	stop = which
 	speed = 0
 	heading = 0
-	pressed.clear()
 	g.notice_time = 0
 	g.title = data.titles[stop].to_upper()
 	g.reset_world(Color(Set.SKY[stop]),stop<=3 or stop==7)
@@ -206,24 +217,25 @@ func key_event(event: InputEvent) -> bool:
 	if not event is InputEventKey: return true
 	var code: Key = event.physical_keycode
 	if not event.pressed:
-		pressed.erase(code)
 		return true
 	if event.echo: return true
-	pressed[code] = true
 	if stage=="silence":
 		var slot := int(code)-KEY_1+1
 		rules.answer(slot)
 		if slot in [1,2,3]:
-			answer_time = 2.6
-			g.say(data.answers[slot-1][1],2.6)
+			g.say(data.answers[slot-1][1]+"    +%d ★"%(slot+1),2.6)
 			g.sound.play("hurt")
 		return code!=KEY_ESCAPE
+	if code==KEY_F3: return false
 	if code==KEY_ESCAPE:
 		if drawing: close_chalk()
 		else: return false
 		return true
+	if stage=="credits":
+		if code==KEY_ENTER: enter(7)
+		return true
 	if stage=="drive":
-		if age>=17 and code==KEY_E: enter(7)
+		if age>=17 and code==KEY_E: change("credits")
 		return true
 	if code==KEY_ENTER:
 		if drawing: close_chalk()
@@ -404,9 +416,9 @@ func drive_tick(dt: float) -> void:
 	var steer: float = g.key(KEY_D)-g.key(KEY_A)
 	car.position.x = clampf(car.position.x+steer*speed*dt*0.32,-5.44,5.44)
 	car.rotation.y = lerp_angle(car.rotation.y,-steer*0.17,dt*5)
-	rain += speed*dt
+	road_offset = fposmod(road_offset+speed*dt,320)
 	for i in set_piece.road.instance_count:
-		var z := fposmod(rain+i*20,320)-270
+		var z := fposmod(road_offset+i*20,320)-270
 		set_piece.road.set_instance_transform(i,Transform3D(Basis.IDENTITY,Vector3(0,0,z)))
 	g.camera.position = Vector3(car.position.x*0.78,3.95,10.8)
 	g.camera.look_at(Vector3(car.position.x,1,-5))
@@ -416,9 +428,15 @@ func drive_tick(dt: float) -> void:
 func song_tick(dt: float) -> void:
 	var left: int = g.story.lines.size()
 	var c := set_piece.comet
-	c.position = Vector3(-28+age*3.9,20-age*0.63,-46)
+	c.position = Vector3(-23+age*3.9,36-age*0.51,-46)
 	c.scale = Vector3.ONE*clampf((13-age)*0.22,0.001,1)
 	var otto: Actor = set_piece.cast.Otto
+	for friend in set_piece.people:
+		friend.head.rotation.x = lerpf(friend.head.rotation.x,-0.28 if age<10 else 0.0,dt*2)
+		if friend!=otto or left>2:
+			for leg in [0,2]:
+				friend.limbs[leg].rotation.x = -0.73
+			friend.position.y = -0.12
 	if left<=2:
 		otto.position = otto.position.move_toward(Vector3(1.73,0,-5.34),dt*2.4)
 		otto.rotation.y = PI
@@ -430,7 +448,7 @@ func song_tick(dt: float) -> void:
 		g.camera.look_at(Vector3(0.4,1.87,-6))
 	else:
 		g.camera.position = Vector3(0,1.91,6.4 if age<12 else 4.13)
-		g.camera.look_at(Vector3(0,2.91 if age<12 else 1.3,-0.54))
+		g.camera.look_at(Vector3(0,3.64 if age<12 else 1.3,-0.54))
 	if g.story.speaker=="":
 		g.walker.visible = true
 		g.walker.position = Vector3(0,0,3)
@@ -448,6 +466,9 @@ func stinger(dt: float) -> void:
 		paper.position.z = lerpf(0.39,1.17,clampf((age-4)*0.5,0,1))
 		paper.position.y = 1.21-clampf((age-6)*1.6,0,1)
 		paper.visible = age<6.46
+		if age>4.5:
+			set_piece.cast.Toby.mood = "smile"
+			set_piece.cast.Alex.mood = "smile"
 		if age>7:
 			for id in ["Alex","Toby"]:
 				var actor: Actor = set_piece.cast[id]
@@ -456,12 +477,13 @@ func stinger(dt: float) -> void:
 				actor.animate(dt,4)
 		if age>13: enter(8)
 	else:
-		g.camera.position = Vector3(1.86,1.59,4.93)
+		g.camera.position = Vector3(1.45,1.48,4.61)
 		g.camera.look_at(Vector3(0,0.61,2))
 		for i in set_piece.ants.instance_count:
-			var x := fposmod(time_for_ants()+0.29*i,2.01)-0.7
+			var x := fposmod(age*0.29+0.29*i,2.01)-0.7
 			var h := 0.11+maxf(0,x-0.8)*0.74
 			set_piece.ants.set_instance_transform(i,Transform3D(Basis.IDENTITY,Vector3(x,h,2+0.054*sin(i+age))))
+		for leg in [0,2]: set_piece.cast.Greg.limbs[leg].rotation.x = 1.48
 		if age>9:
 			record(0)
 			stage = ""
@@ -470,19 +492,23 @@ func stinger(dt: float) -> void:
 			g.say("The Cost of Being Someone   /   Complete",5)
 			g.episode = get_script().new(g)
 
-func time_for_ants() -> float:
-	return age*0.29
-
 func tick(dt: float) -> void:
 	age += dt
 	if stage=="breakfast":
 		for actor in g.yard.people:
 			actor.talking = g.story.speaker.contains(actor.who)
+			if actor.who in ["Claire","Maya","Greg","Otto"]:
+				var angle := wrapf(atan2(g.camera.position.x-actor.position.x,g.camera.position.z-actor.position.z)-actor.rotation.y,-PI,PI)
+				actor.head.rotation.y = lerp_angle(actor.head.rotation.y,angle*0.74,dt*4)
 			actor.animate(dt,0)
 			if actor.who=="Toby":
+				actor.limbs[1].rotation.x = -1.49+sin(age*22)*0.06
 				actor.scale.y = 1.0+sin(age*9)*0.041
 				props_band.visible = sin(age*24)>-0.51
 		if g.story.speaker=="": finish_meal()
+		return
+	if stage=="credits":
+		if age>=4: enter(7)
 		return
 	if stage=="launch":
 		launch_tick(dt)
@@ -505,22 +531,21 @@ func tick(dt: float) -> void:
 				cell.visible = true
 				cell.position = Vector3(-4.4,0.31,7.8)
 		4:
+			for i in set_piece.drops.instance_count:
+				var p := Vector3(sin(i*3.8)*11,fposmod(i*2.33-set_piece.time*4,7),cos(i*5.44)*8)
+				set_piece.drops.set_instance_transform(i,Transform3D(Basis.IDENTITY,p))
 			set_piece.props.chain.position.y = move_toward(set_piece.props.chain.position.y,0.13,dt)
-			if not drawing and artwork:
+			if not drawing and artwork and rain<384:
 				rain += dt*48
 				set_piece.ink.fill_rect(Rect2i(0,0,768,mini(384,int(rain))),Color("263958"))
 				set_piece.chalk_tex.update(set_piece.ink)
-		5:
-			music -= dt
-			if music<=0:
-				g.sound.play("click",[0.58,0.74,0.88,1.14,0.88,0.74,0.59,0.49][int(age*2)%8])
-				music = 0.5
+	if stop in [4,5]:
+		music.tick(g.sound,dt,stage=="song" and g.story.lines.size()<=6)
 	if set_piece.item: set_piece.item.rotation.y += dt*1.35
 	if drawing: return
 	match stage:
 		"broadcast","ram": vehicle_tick(dt)
 		"silence":
-			answer_time = maxf(0,answer_time-dt)
 			var held := Input.is_anything_pressed()
 			rules.silence(dt,held)
 			if rules.reboot:
@@ -543,11 +568,17 @@ func overlay(h: Control) -> void:
 		elif rules.hud_alpha>0:
 			h.center(Vector2(mid.x,h.size.y-74),g.help_text,25)
 		return
+	if stage=="credits":
+		h.draw_rect(Rect2(Vector2.ZERO,h.size),h.INK)
+		h.center(mid-Vector2(0,80),"RIFT & SPROCKET",32,h.CYAN)
+		h.center(mid,data.title,55,h.PAPER)
+		h.center(mid+Vector2(0,82),"ALEX     TOBY     MAYA     OTTO     CLAIRE     GREG",23,h.SUN)
+		return
 	if stage in ["school","ants"]:
 		h.center(Vector2(mid.x,86),"OAKWOOD HIGH   /   MONDAY" if stage=="school" else "VANCE DRIVEWAY",31,h.PAPER)
 		return
 	if stage=="":
-		if not g.campaign_active:
+		if not g.campaign_active or resume_at>0:
 			h.target(TABLE+Vector3.UP*2.3,h.SUN,"Breakfast   /   Episode 1" if resume_at==0 else "Resume Episode 1")
 		return
 	if drawing:

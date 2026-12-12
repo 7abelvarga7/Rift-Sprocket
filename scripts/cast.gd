@@ -3,7 +3,7 @@ const Art = preload("res://scripts/ink_mesh.gd")
 const BLACK := Color("241d32")
 const COATS := {"Alex":"ff6953","Otto":"ecac32","Toby":"24c3ba","Claire":"5368ba",
 	"Greg":"eb8253","Maya":"bd69da","Mayor":"844394","Pip":"4ab6df","Dot":"e7c055",
-	"Agent Claire":"304668","Benny":"f8e6bf","Clerk":"dfa9ee","Puck":"85dc99"}
+	"Agent Claire":"304668","Benny":"f8e6bf","Clerk":"dfa9ee","Puck":"85dc99","Principal Finkler":"6c558b","Maren":"cc684f","Krell":"92a2ba","Old local":"b867a6"}
 const SKINS := {"Alex":"c98259","Otto":"f1b690","Toby":"eeb17a","Claire":"bc774f",
 	"Greg":"97523a","Maya":"d8946d","Puck":"b6eb74"}
 const MOODS := {"friendly":"ffbc39","scanning":"45eeff","rogue":"ff393e","dizzy":"ffa743"}
@@ -58,7 +58,10 @@ static func face(robot: bool, state: String, frame: int) -> ImageTexture:
 				oval(img,x+5,38,2,2,Color.WHITE)
 			for i in 29:
 				img.fill_rect(Rect2(x-14+i,3+int(pow((i-14)/6.5,2))+(5 if open and x>60 else 0),2,4),BLACK)
-		oval(img,66,81,16,10 if open else 2,BLACK)
+		if state=="smile" and not open:
+			for j in 34:
+				img.fill_rect(Rect2(49+j,84-int(pow((j-17)/5.5,2)),2,4),BLACK)
+		else: oval(img,66,81,16,10 if open else 2,BLACK)
 		if open:
 			oval(img,66,86,10,3,Color("ff8684"))
 	var tex := ImageTexture.create_from_image(img)
@@ -108,7 +111,8 @@ func build(person: String, look := 0, state := "friendly") -> void:
 			h.box(Vector3(0,0.14-i*0.064,-0.26),Vector3(0.47,0.023,0.021),BLACK)
 	else:
 		h.ball(Vector3.ZERO,Vector3(0.336,0.373,0.291),skin,22,16)
-		var hair := Color("ac7351") if who == "Otto" else Color("422c3c")
+		var hair := Color({"Otto":"ac7351","Maren":"486940","Maya":"592d56","Greg":"7b4930",
+			"Krell":"b5bdce","Old local":"d6c9b4","Principal Finkler":"6b604f","Toby":"54322a"}.get(who,"422c3c"))
 		h.ball(Vector3(0,0.16,-0.085),Vector3(0.36,0.29,0.32),hair)
 		for i in 5:
 			h.ball(Vector3(-0.255+0.126*i,0.274+0.054*sin(i*2.1),0.092),Vector3(0.144,0.148,0.175),hair)
@@ -118,6 +122,11 @@ func build(person: String, look := 0, state := "friendly") -> void:
 				h.ball(Vector3(0.29*s,0.143,-0.05),Vector3(0.111,0.194,0.225),Color("cab8aa"))
 				h.tube(Vector3(0.142*s,0.28,0.19),Vector3(0.142*s,0.28,0.34),0.135,Color("b87826"))
 				h.ball(Vector3(0.142*s,0.28,0.337),Vector3(0.097,0.097,0.028),Color("6eedf5"))
+		if who=="Maren":
+			h.tube(Vector3(0,0.24,0),Vector3(0,0.29,0),0.56,Color("efc563"),0.55,18)
+			h.tube(Vector3(0,0.29,0),Vector3(0,0.52,0),0.35,Color("efc563"),0.28)
+		if who=="Principal Finkler":
+			h.box(Vector3(0,-0.14,0.29),Vector3(0.35,0.047,0.05),hair)
 		if who == "Alex":
 			h.tube(Vector3(0,0.27,0),Vector3(0,0.42,0),0.374,cloth,0.25,18)
 			h.ball(Vector3(0,0.268,-0.31),Vector3(0.27,0.035,0.24),cloth)

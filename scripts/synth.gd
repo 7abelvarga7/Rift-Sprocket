@@ -16,7 +16,7 @@ func _ready() -> void:
 		add_child(voice)
 		voice.volume_db = -13
 		voices.append(voice)
-	for name_id: String in ["jet","garage","pop","zap","rift","chirp","step","click","hurt"]:
+	for name_id: String in ["jet","garage","pop","zap","rift","chirp","step","click","hurt","pluck"]:
 		library[name_id] = synthesize(name_id)
 
 func synthesize(id: String) -> AudioStreamWAV:
@@ -24,7 +24,7 @@ func synthesize(id: String) -> AudioStreamWAV:
 	sample.format = AudioStreamWAV.FORMAT_16_BITS
 	sample.mix_rate = RATE
 	var loop := id in ["garage","jet"]
-	var n := RATE if loop else int(RATE*float({"pop":0.21,"zap":0.19,"rift":0.91,"chirp":0.24,"step":0.09,"click":0.064,"hurt":0.34}[id]))
+	var n := RATE if loop else int(RATE*float({"pop":0.21,"zap":0.19,"rift":0.91,"chirp":0.24,"step":0.09,"click":0.064,"hurt":0.34,"pluck":1.16}[id]))
 	var bytes := PackedByteArray()
 	bytes.resize(2*n)
 	var rng := RandomNumberGenerator.new()
@@ -44,6 +44,7 @@ func synthesize(id: String) -> AudioStreamWAV:
 			"chirp": a = sin(t*(404+44*floorf(f*4)))*absf(sin(PI*f*4))*0.49
 			"step": a = noise+sin(107*t)*0.28
 			"click": a = 0.53*sin(t*721)
+			"pluck": a = (sin(t*329.63)*0.28+sin(t*659.45)*0.09+sin(t*991)*0.045)*exp(-3.3*f)
 			"hurt": a = noise*0.57+sin(t*(160-f*65))*0.45
 		var env := 1.0 if loop else minf(f*32,1)*pow(1.0-f,1.48)
 		bytes.encode_s16(i*2,roundi(clampf(a*env,-1,1)*30500))

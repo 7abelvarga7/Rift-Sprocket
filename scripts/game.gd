@@ -38,6 +38,7 @@ var hud := Overlay.new()
 var world: Node3D
 var ship: Ship
 var battle: Combat
+var transient := DisplayServer.get_name()=="headless"
 var mode := "intro"
 var panel := ""
 var title := "VERDANT GORGE"
@@ -75,7 +76,7 @@ func _ready() -> void:
 	add_child(layer)
 	layer.add_child(hud)
 	hud.game = self
-	var saved := {} if DisplayServer.get_name()=="headless" else Save.read_save()
+	var saved := {} if transient else Save.read_save()
 	if not saved.is_empty():
 		story = saved.story
 		parts = saved.parts
@@ -289,11 +290,17 @@ func update_hint() -> void:
 	for id: String in yard.spots:
 		var dist := walker.position.distance_to(yard.spots[id])
 		if id=="Garage" and yard.opened: continue
-		if id=="Breakfast" and episode.stage!="": continue
-		if id=="Tarp" and not yard.opened: continue
+		if id=="Breakfast": continue
+		if id=="Tarp" and (not yard.opened or episode.stage=="garage"): continue
 		if dist<closest:
 			closest = dist
 			focus = id
+	# Give the table priority over seated family members, only on the dining side.
+	var p := walker.position
+	if episode.stage=="" and absf(p.y)<1.5 and p.z< -7.7 and absf(p.z+10.61)<3.1 and absf(p.x+5)<3.46:
+		focus = "Breakfast"
+	elif focus=="Breakfast":
+		focus = ""
 	help_text = "WASD   Walk     Mouse   Look     Shift   Run     Space   Jump     Esc   Menu"
 	if focus!="":
 		help_text = "E    /    "+action_name()
@@ -301,6 +308,7 @@ func update_hint() -> void:
 func action_name() -> String:
 	match focus:
 		"Garage": return "Sneak into the garage"
+		"Launch": return "Board for Applaudia" if episode.stage=="garage" else "Launch"
 		"Breakfast": return "Resume Episode 1" if episode.resume_at else "The Cost of Being Someone"
 		"Tarp": return {"wake":"Uncover Benny","wifi":"Connect Wi-Fi","patch":"Patch Benny"}.get(story.stage,"Benny")
 		"TV": return "Switch channel"
@@ -488,7 +496,7 @@ func link_anchor() -> void:
 			panel = "choice"
 
 func checkpoint() -> void:
-	if DisplayServer.get_name()=="headless" or mode=="intro": return
+	if transient or mode=="intro": return
 	if not Save.write_save(Save.encode(story,parts,look,salvage,sync_index)):
 		say("Could not write checkpoint",5)
 

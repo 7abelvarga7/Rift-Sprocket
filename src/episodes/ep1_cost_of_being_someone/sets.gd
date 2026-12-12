@@ -13,6 +13,7 @@ var props := {}
 var car: Node3D
 var item: Node3D
 var fracture: Node3D
+var positions: Array[Transform3D] = []
 var crowd: MultiMesh
 var traffic: MultiMesh
 var bystanders: Array[MeshInstance3D] = []
@@ -58,8 +59,11 @@ func prop(id: String, b: Art, p: Vector3) -> MeshInstance3D:
 
 func make_set(which: int) -> void:
 	stop = which
+	opened = true
 	var ground := Color(GROUND[stop])
+	ground_shade = ground.darkened(0.16)
 	art.box(Vector3(0,-0.22,0),Vector3(240,0.44,240),ground)
+	dress_set()
 	if stop in [1,2]:
 		for side: int in [-1,1]:
 			for i in 8:
@@ -164,6 +168,8 @@ func applause() -> void:
 	scraps.box(Vector3.ZERO,Vector3(0.14,0.17,0.09),PINK)
 	scraps.box(Vector3(0.21,0.23,0),Vector3(0.19,0.1,0.075),CYAN)
 	confetti = instances(scraps,32)
+	positions.resize(Rules.GUARDS+Rules.DRIVERS)
+	positions.fill(Transform3D.IDENTITY)
 	crowd = instances(miniature(Color("645696"),true),Rules.GUARDS)
 	props.drivers = instances(miniature(Color("d47752")),Rules.DRIVERS)
 	traffic = instances(Motors.slab_car(),Rules.DRIVERS)
@@ -197,7 +203,7 @@ func rush(rules: Rules, camera: Camera3D, dt: float) -> void:
 		var guard := i<Rules.GUARDS
 		var j := i if guard else i-Rules.GUARDS
 		var mesh: MultiMesh = crowd if guard else props.drivers
-		var t := mesh.get_instance_transform(j)
+		var t := positions[i]
 		if eyes_on:
 			if guard:
 				var a := j*TAU/20
@@ -206,17 +212,20 @@ func rush(rules: Rules, camera: Camera3D, dt: float) -> void:
 				var side := -1 if j%2==0 else 1
 				var p := Vector3(side*(10+4*(floori(j/2.0)%2)),0.06,side*(fposmod(floori(j/4.0)*8.4+time*1.788,109)-54.5))
 				traffic.set_instance_transform(j,Transform3D(Basis(Vector3.UP,PI if side<0 else 0.0),p))
-				t.origin = p+Vector3.UP*0.41
+				t = Transform3D(Basis(Vector3.UP,PI if side<0 else 0.0),p+Vector3.UP*0.41)
 		else:
 			var v := rules.crowd[i]-t.origin
 			t.origin = t.origin.move_toward(rules.crowd[i],dt*14)
 			if v.length()>0.09: t.basis = Basis(Vector3.UP,atan2(v.x,v.z))
+		positions[i] = t
 		mesh.set_instance_transform(j,t)
 	for actor in bystanders:
 		var watched := -camera.basis.z.dot(camera.position.direction_to(actor.position+Vector3.UP))>0.94
 		var passer := false
 		for i in Rules.DRIVERS:
-			if props.drivers.get_instance_transform(i).origin.distance_squared_to(actor.position)<8:
+			var driver := positions[Rules.GUARDS+i]
+			var offset := actor.position-driver.origin
+			if offset.length_squared()<14 and driver.basis.z.dot(offset.normalized())>0.58:
 				passer = true
 				break
 		actor.transparency = move_toward(actor.transparency,0.0 if watched or passer else 0.85,dt*3)
@@ -286,6 +295,10 @@ func wardens_tick(rules: Rules, player: Vector3, questioning: bool, dt: float) -
 
 func compost() -> void:
 	var center := Vector3(0,0,-17)
+	var breaks := Art.new()
+	breaks.tri(Vector3(-0.2,0,0),Vector3(0.12,0,0),Vector3(0.16,0.47,0),GLASS)
+	props.shards = instances(breaks,48)
+	props.shards.visible_instance_count = 0
 	car = Motors.build(self,"beetle",Vector3(0,0,11))
 	sign_text(Vector3(0,7,-16),"KRELL’S NO-ROT VILLAGE",0.016)
 	sign_text(Vector3(-9,3.9,3),"MAREN’S TIDE PORCH",0.011)
@@ -360,9 +373,21 @@ func grow_garden() -> void:
 	flowers.visible = true
 	props.spot.visible = false
 	drops.visible_instance_count = drops.instance_count
+	props.shatter_time = time
+	props.shards.visible_instance_count = 48
 	cast.Krell.talking = true
 
 func rain_tick() -> void:
+	if not bubble.visible:
+		var t: float = time-props.shatter_time
+		if t<1.4:
+			for i in 48:
+				var p := Vector3(sin(i*2.5)*t*5,0.46+t*(6+i%8)-10*t*t,-10+t*cos(i*2.5)*4)
+				props.shards.set_instance_transform(i,Transform3D(Basis(Vector3.RIGHT,t*5+i),p))
+		else:
+			props.shards.visible_instance_count = 0
+		cast.Krell.head.rotation.z = sin(12*time)*0.12
+		cast.Krell.position.y = 0.14+absf(sin(time*7))*0.14
 	for i in drops.visible_instance_count:
 		var p := Vector3(sin(i*3.8)*6,fposmod(i*2.33-time*4,7),-17+cos(i*5.44)*5.9)
 		drops.set_instance_transform(i,Transform3D(Basis.IDENTITY,p))
@@ -446,16 +471,20 @@ func driveway() -> void:
 		wall(Vector3(0,2.2,-6.23))
 		for i in 4:
 			art.box(Vector3(-2.3+i*1.48,0.35,-1.1),Vector3(0.87,0.7,0.87),Color("64608f"))
-			person(["Toby","Maya","Alex","Otto"][i],Vector3(-2.3+i*1.48,0,-0.43))
+			for slot in 3:
+				art.box(Vector3(-2.55+i*1.48+slot*0.25,0.37,-0.65),Vector3(0.13,0.44,0.047),DARK)
+			var friend := person(["Toby","Maya","Alex","Otto"][i],Vector3(-2.3+i*1.48,0.03,-0.76))
+			friend.head.rotation.x = -0.24
 		car = Motors.build(self,"pickup",Vector3(6,0,8))
 		var shooting := Art.new()
 		shooting.ball(Vector3.ZERO,Vector3.ONE*1.15,CREAM)
 		shooting.tube(Vector3.ZERO,Vector3(-14,5,-1),1,CYAN,0,8)
 		comet = shooting.make(self,Vector3(-27,20,-46))
 	else:
-		var greg := person("Greg",Vector3(-1,0,2),1.5)
-		greg.scale.y *= 0.66
-		for leg in [0,2]: greg.limbs[leg].rotation.x = PI/2
+		var greg := person("Greg",Vector3(-1,0,2),1.15)
+		greg.position.y = -0.49
+		greg.head.rotation.x = 0.34
+		for leg in [0,2]: greg.limbs[leg].rotation.x = -PI/2
 		art.ball(Vector3(0,0.043,2.79),Vector3(1.23,0.016,0.68),GLASS)
 		art.tube(Vector3(1.42,0,2),Vector3(1.42,0.48,2),0.63,WOOD,0.13)
 		var ant := Art.new()
@@ -465,7 +494,7 @@ func driveway() -> void:
 
 func highway() -> void:
 	car = Motors.build(self,"pickup",Vector3.ZERO)
-	art.ball(Vector3(0,19,-194),Vector3.ONE*21,Color("ffac8c"),32,17)
+	art.ball(Vector3(0,32,-194),Vector3.ONE*23,Color("ffac8c"),32,17)
 	for i in 26:
 		art.ball(Vector3(sin(i*1.75)*118,0,-132-cos(i*3)*14),Vector3(27,6+absf(sin(i*5))*22,23),Color("554777"))
 	var segment := Art.new()
@@ -488,7 +517,9 @@ func school() -> void:
 	var paper := Art.new()
 	paper.box(Vector3.ZERO,Vector3(0.84,0.57,0.05),CREAM)
 	paper.box(Vector3(0,0,0.03),Vector3(0.54,0.079,0.02),BRICK)
-	prop("paper",paper,Vector3(-0.64,1.21,0.39))
+	var certificate := prop("paper",paper,Vector3(-0.64,1.21,0.39))
+	var title := sign_text(Vector3(-0.64,1.35,0.44),"TIER 4",0.0024)
+	title.reparent(certificate)
 	var coat := Art.new()
 	coat.tube(Vector3.UP*0.59,Vector3.UP*1.31,0.31,Color("a5a5af"),0.37)
 	for s in [-1,1]:
@@ -496,3 +527,86 @@ func school() -> void:
 	props.coat = coat.make(cast.Toby)
 	art.tube(Vector3(1.12,0,1.17),Vector3(1.12,0.74,1.17),0.36,DARK,0.46)
 	art.tube(Vector3(1.12,0.73,1.17),Vector3(1.12,0.78,1.17),0.46,MINT)
+
+func dress_set() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = stop*813
+	if stop in [1,2]:
+		# Veined paving, arcade pillars and a skyline behind the plaza.
+		for i in 18:
+			var col := Color("f7c592") if stop==1 else Color("82d3b8")
+			art.box(Vector3(0,0.009,i*4-34),Vector3(16,0.01,0.051),col)
+			art.box(Vector3(i-9,0.005,0),Vector3(0.031,0.01,70),col)
+			var p := Vector3(-50+6*i,0,-43-rng.randf_range(1,9))
+			var h := rng.randf_range(13,31)
+			art.tube(p,p+Vector3.UP*h,5.8,col,4.8,9)
+			art.tube(p+Vector3.UP*h,p+Vector3.UP*(h+4),4.9,GOLD if stop==1 else CREAM,0.3,9)
+			for j in 3:
+				art.tube(p+Vector3.UP*(h-j*2.3),p+Vector3.UP*(h-j*2.3+0.27),5.26,CREAM)
+		for s in [-1,1]:
+			for i in 7:
+				var p := Vector3(s*18,0,-26+i*9)
+				art.tube(p,p+Vector3.UP*5,0.6,CREAM,0.49)
+				art.tube(p,p+Vector3.UP*0.62,0.94,GOLD if stop==1 else MINT,0.84)
+				art.tube(p+Vector3.UP*5,p+Vector3.UP*5.6,0.66,GOLD if stop==1 else MINT,0.93)
+				art.tube(p+Vector3.UP*5.64,p+Vector3(0,5.64,9),0.24,CREAM)
+				if stop==2:
+					art.ball(p+Vector3.UP*6.58,Vector3(2.57,2.17,2.51),Color("58bf97"))
+		if stop==1:
+			sign_text(Vector3(13,3.6,9),"EPISTEMIC CONCRETE",0.009)
+			for side in [-1,1]:
+				for i in 9:
+					var p := Vector3(side*5.1,0.02,i*6-22)
+					art.box(p,Vector3(0.88,0.018,0.88),GOLD,Basis(Vector3.UP,PI/4))
+					art.box(p+Vector3.UP*0.013,Vector3(0.47,0.021,0.47),CREAM,Basis(Vector3.UP,PI/4))
+	if stop==3:
+		art.ball(Vector3(-4.73,0.013,5.2),Vector3(3.61,0.06,2.6),Color("a47451"))
+		for i in 8:
+			art.box(Vector3(-10+i*0.71,0.11,1.6),Vector3(0.68,0.23,4.5),WOOD)
+		for i in 75:
+			var p := Vector3(rng.randf_range(6.6,26)*(1 if i%2 else -1),0,rng.randf_range(-32,30))
+			var h := rng.randf_range(0.5,2.04)
+			for j in 4:
+				var leaf := Vector3(cos(1.57*j)*0.76,h,sin(1.57*j)*0.76)
+				art.tube(p,p+leaf,0.26,Color("438e47"),0.032,6)
+				art.ball(p+leaf,Vector3(0.31,0.28,0.28),GOLD if j%2 else PINK,7,4)
+		for i in 5:
+			var p := Vector3(-3.5+i*1.8,0,-19)
+			art.tube(p,p+Vector3.UP*1.2,0.43,CREAM)
+			art.ball(p+Vector3.UP*1.53,Vector3.ONE*0.31,Color("91666a"))
+			art.tube(p+Vector3.UP*1.74,p+Vector3(0.1,1.97,0),0.055,WOOD)
+	if stop in [4,5,6]:
+		var stars := Art.new()
+		stars.ball(Vector3.ZERO,Vector3.ONE*0.138,Color("fff8df"),5,3)
+		var points: Array[Transform3D] = []
+		for i in 340:
+			points.append(Transform3D(Basis.IDENTITY,Vector3(rng.randf_range(-105,105),rng.randf_range(12,71),-101)))
+		stars.scatter(self,points)
+		if stop==6: return
+		art.ball(Vector3(32,16,-74),Vector3.ONE*8,Color("ffdfbb"))
+		for i in 35:
+			var p := Vector3(sin(i*2.12)*47,0,-43+cos(i*2.12)*9)
+			art.ball(p,Vector3(10,rng.randf_range(4,16),8),Color("674e90"),9,6)
+		for side in [-1,1]:
+			for i in 12:
+				var p := Vector3(side*18,0,i*5-30)
+				art.box(p+Vector3.UP,Vector3(0.29,2,0.29),WOOD)
+				art.box(p+Vector3(0,1.45,2.5),Vector3(0.17,0.2,5),WOOD)
+				art.tube(p,p+Vector3.UP*5.1,0.48,Color("543953"))
+				for j in 3:
+					art.ball(p+Vector3(cos(2.1*j)*1.2,4.6+j,0),Vector3(2.37,2.91,2.3),Color("59457c"))
+		if stop==4:
+			for x in [-12,12]:
+				art.tube(Vector3(x,0,0),Vector3(x,7,0),0.14,WOOD)
+			for i in 24:
+				var p := Vector3(i-12,7-sin(PI*i/24)*1.43,0)
+				art.tube(p,Vector3(i-11,7-sin(PI*(i+1)/24)*1.43,0),0.031,DARK)
+				art.ball(p+Vector3.DOWN*0.16,Vector3(0.15,0.21,0.15),GOLD if i%2 else CYAN)
+			var drizzle := Art.new()
+			drizzle.tube(Vector3.ZERO,Vector3(0.07,0.41,0),0.013,GLASS,-1,4)
+			drops = instances(drizzle,72)
+	if stop==7:
+		for s in [-1,1]:
+			art.ball(Vector3(s*6,3.25,-4),Vector3(2.57,2.65,2.43),GRASS)
+			art.tube(Vector3(s*6,0,-4),Vector3(s*6,3.61,-4),0.45,WOOD)
+		art.box(Vector3(0,0.003,0),Vector3(8.4,0.03,21),CREAM)

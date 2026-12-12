@@ -77,7 +77,6 @@ func journey(g: Node) -> void:
 	check(ep.stage=="garage" and g.walker.visible,"breakfast to garage")
 	visit(g,g.yard.spots.Launch)
 	check(ep.stage=="launch" and g.ship.crew.size()==5,"board crew")
-	Input.action_release("ui_accept")
 	g.ship.position = Episode.MARKS.launch
 	ep.tick(0.02)
 	check(ep.stage=="van","launch into fracture")
@@ -91,8 +90,8 @@ func journey(g: Node) -> void:
 	ep.tick(0.01)
 	check(ep.stage=="take" and not ep.set_piece.props.recording.visible,"roundabout unlocked")
 	ep.set_piece.rush(ep.rules,g.camera,7)
-	check(ep.set_piece.crowd.get_instance_transform(0).origin.distance_to(Rules.HYDRANT)<7,"guards converge")
-	check(ep.set_piece.props.drivers.get_instance_transform(49).origin.distance_to(Rules.HYDRANT)<7,"drivers converge")
+	check(ep.set_piece.positions[0].origin.distance_to(ep.rules.crowd[0])<0.05,"guards converge")
+	check(ep.set_piece.positions[69].origin.distance_to(ep.rules.crowd[69])<0.05,"drivers converge")
 	visit(g,Episode.MARKS.take)
 	check(ep.flags.capacitor and ep.stage=="next","capacitor")
 	visit(g,Episode.MARKS.next)
@@ -161,6 +160,8 @@ func journey(g: Node) -> void:
 	check(ep.stage=="drive" and ep.rules.hud_alpha==0,"no early exit")
 	ep.tick(15)
 	press(g,KEY_E)
+	check(ep.stage=="credits","credits after free cruise")
+	ep.tick(4.1)
 	await g.get_tree().process_frame
 	check(ep.stage=="school" and ep.set_piece.cast.has("Principal Finkler"),"school")
 	ep.tick(13.1)
