@@ -19,4 +19,4 @@ window/vsync/vsync_mode=1
 renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="mobile"
 environment/defaults/default_clear_color=Color(0.39, 0.87, 0.98, 1)
-anti_aliasing/quality/screen_space_aa=0
+anti_aliasing/quality/screen_space_aa=1

@@ -18,26 +18,39 @@ func _init() -> void:
 func cue(id: String, interrupt := false) -> void:
 	if not data.events.has(id): return
 	if interrupt:
-		lines.clear()
-		duration = 0
-	elif time-last.get(id,-100.0)<12.0 or lines.size()>3:
+		clear_dialogue()
+	elif has_dialogue() or time-last.get(id,-100.0)<12.0:
 		return
 	last[id] = time
 	lines.append_array(data.events[id])
-	tick(0)
+	advance_dialogue()
+
+func has_dialogue() -> bool:
+	return speaker!="" or caption!=""
+
+func clear_dialogue() -> void:
+	lines.clear()
+	speaker = ""
+	caption = ""
+	duration = 0
+
+func speak(person: String, line: String) -> void:
+	if has_dialogue(): return
+	lines.append([person,line])
+	advance_dialogue()
 
 func tick(dt: float) -> bool:
 	time += dt
-	duration -= dt
-	if duration>0: return false
+	return false
+
+func advance_dialogue() -> bool:
 	if lines.is_empty():
-		speaker = ""
-		caption = ""
+		clear_dialogue()
 		return false
 	var line: Array = lines.pop_front()
 	speaker = line[0]
 	caption = line[1]
-	duration = maxf(2.65,caption.length()*0.061)
+	duration = 0
 	return true
 
 func choose(index: int, option: int) -> bool:
@@ -84,10 +97,15 @@ func reset_town() -> bool:
 	return true
 
 func restore(source: Dictionary) -> bool:
-	if source.get("version")!=1 or not source.get("stage") in STAGES:
+	var version: Variant = source.get("version")
+	if typeof(version) not in [TYPE_INT,TYPE_FLOAT] or version!=1:
+		return false
+	if typeof(source.get("stage"))!=TYPE_STRING or source.stage not in STAGES:
 		return false
 	if typeof(source.get("flags"))!=TYPE_ARRAY or source.flags.size()>4:
 		return false
+	for flag: Variant in source.flags:
+		if typeof(flag)!=TYPE_STRING: return false
 	if (source.stage in ["anchors","finished"])!= (source.flags.size()>0):
 		return false
 	if source.stage=="finished" and source.flags.size()!=4:

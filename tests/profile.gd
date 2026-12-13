@@ -18,15 +18,22 @@ func measure() -> void:
 	game.set_physics_process(false)
 	game.set_process_unhandled_input(false)
 	print("Device ",RenderingServer.get_video_adapter_name(),"  Window ",DisplayServer.window_get_size())
+	game.arrive(1)
+	game.story.clear_dialogue()
 	await sample("Verdant Gorge")
 	game.home()
 	await sample("Oakhaven")
-	for i in range(1,7):
-		game.episode.enter(i)
+	for i in range(1,9):
+		game.playground.enter(i)
 		if i==1:
 			await sample("Applaudia parade")
-			game.episode.rules.distract_all_npcs(game.Episode.Rules.HYDRANT)
-		await sample(game.episode.data.titles[i])
+			game.playground.rules.distract_all_npcs(game.Playground.Rules.HYDRANT)
+		await sample(game.Playground.NAMES[i])
+	game.mission.stage = "flight"
+	game.mission.ring_index = 0
+	game.mission.start_or_resume()
+	while game.story.has_dialogue(): game.advance_dialogue()
+	await sample("The Great Sprocket Caper flight")
 	game.queue_free()
 	await process_frame
 	quit(0 if passed else 1)

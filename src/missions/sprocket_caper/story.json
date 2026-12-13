@@ -1,0 +1,54 @@
+{
+ "title":"The Great Sprocket Caper",
+ "events":{
+  "briefing":[
+   ["Alex","Why is the ship making toast?"],
+   ["Otto","It shares a fuse with the toaster. Our Star Sprocket went out with the parcels. We need that cog back before we fly."],
+   ["Maya","The courier is in Applaudia. There is a news van parked by the plaza."],
+   ["Otto","Drive it to the bare hydrant. One cheerful announcement should bring the courier running."],
+   ["Alex","Find courier. Find parcel. Bring cog home. I like a plan I can carry on one hand."],
+   ["Otto","And back before lunch. The toaster has already had an adventure."]
+  ],
+  "van_resume":[["Otto","The news van is still waiting. Board it, drive to the bare hydrant, then switch on the loudspeaker."],["Alex","One missing cog. One very loud shortcut."]],
+  "courier_arrival":[["Dot","Did somebody announce a free delivery? I have been looking for one all morning!"],["Alex","That would be us. Let me get out of the van."]],
+  "tag_found":[
+   ["Dot","A gold cog? Right! I swapped its parcel with a delivery for Humus-9. This tracking tag points to the glass depot."],
+   ["Alex","How do you mix up a ship part and a glass depot?"],
+   ["Dot","Very efficiently. I was ahead of schedule."],
+   ["Otto","Humus-9 next. Borrow the beetle truck and hit the glass at six meters per second. Then inspect the parcel inside."]
+  ],
+  "truck_resume":[["Otto","Use the beetle truck. Build up speed on the straight road, then hit the glass dome."],["Alex","Truck first. Parcel second. Try not to reverse those."]],
+  "glass":[["Maren","That was the packaging depot, all right. The big parcel in the middle is yours."],["Alex","Good. I would hate to pay return postage on the dome."]],
+  "parcel_found":[
+   ["Alex","Six pairs of noise-canceling socks. This is definitely not a spaceship part."],
+   ["Otto","Read the label underneath. Therapia-Prime collection locker. Our cog is in their quiet-storage area."],
+   ["Maren","Stand by the alarm terminal and release every control for six seconds. If you prefer, pull the yellow service lever beside the gate."],
+   ["Alex","Clear instructions and a backup plan. We should take Maren on all our errands."]
+  ],
+  "alarm_resume":[["Otto","The cog is behind the laser gate. Try six seconds without pressing a control at the alarm terminal."],["Alex","Or use the yellow service lever beside it. Our cargo does not need a personality test."]],
+  "alarm_open":[["Otto","Gate open! The gold Star Sprocket is on the pedestal."],["Alex","Finally, a parcel shaped like the thing we ordered."]],
+  "sprocket_found":[
+   ["Alex","One Star Sprocket. Correct size, correct teeth, absolutely no socks."],
+   ["Otto","Excellent. Back to our garage. Fit it to the marked service panel on the ship."],
+   ["Alex","And then lunch?"],
+   ["Otto","One short test flight. Three rings. Then lunch. Put that on your hand."]
+  ],
+  "install_resume":[["Otto","The Star Sprocket goes in the marked service panel beside the ship."],["Alex","I kept it out of the mail this time."]],
+  "installing":[
+   ["Otto","Slide it in. Quarter turn. Perfect! The ship has stopped trying to butter itself."],
+   ["Alex","A promising sign for any aircraft."],
+   ["Otto","Board at the launch marker. Fly through three gold rings in Verdant Gorge, in order. No patrols. Just us and the river."],
+   ["Alex","Three rings, then home. I have still got one finger left for lunch."]
+  ],
+  "flight_ready":[["Otto","The ship is ready. Board at the launch marker for the three-ring test."],["Alex","I am counting those rings. Literally."]],
+  "flight_resume":[["Otto","Follow the gold rings in order. The controls for thrust, steering and altitude are on-screen. Keep between the riverbanks."],["Alex","If we miss a ring, we can turn back or restart from our last checkpoint in the pause menu."]],
+  "flight_done":[["Alex","Three rings! No smoke! Even the toast stayed inside the ship!"],["Otto","A flawless test. Let us get home before somebody posts the landing gear."]],
+  "finale":[
+   ["Claire","You are back! Did the errand go well?"],
+   ["Alex","We found the cog, borrowed a van, opened some very stubborn packaging, and got six pairs of quiet socks."],
+   ["Toby","I will take a pair. My shoes have been making comments."],
+   ["Maya","The ship flies, everybody is home, and lunch is still warm. That counts as a good day."],
+   ["Greg","So does this toast. Excellent crunch. Whatever you did to the spaceship, keep doing it."]
+  ]
+ }
+}

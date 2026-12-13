@@ -67,6 +67,7 @@ func build(look := 0) -> void:
 		var actor := Actor.new()
 		add_child(actor)
 		actor.build(["Otto","Alex","Benny"][i],look)
+		actor.pose_seated()
 		actor.position = Vector3((i-1)*0.75,0.47,0.26 if i!=1 else -0.23)
 		actor.scale *= 0.68
 		actor.rotation.y = PI

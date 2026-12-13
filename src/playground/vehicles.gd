@@ -58,7 +58,10 @@ static func build(parent: Node3D, kind: String, pos: Vector3) -> MeshInstance3D:
 			var a := Cast.new()
 			node.add_child(a)
 			a.build(["Toby","Alex","Otto"][i])
+			a.pose_seated()
 			a.rotation.y = PI
 			a.scale *= 0.72
-			a.position = Vector3((i-1)*0.83,1.14,-0.41)
+			# Align the hip to the bench, keeping each character's stature while
+			# leaving clearance for Otto's goggles beneath the cabin roof.
+			a.position = Vector3((i-1)*0.83,1.38-0.68*a.stature*a.scale.y,-0.41)
 	return node
