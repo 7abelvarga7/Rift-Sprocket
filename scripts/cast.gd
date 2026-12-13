@@ -1,156 +1,244 @@
 extends Node3D
+## Original cast with cached meshes, modelled features and an eleven-surface rig.
 const Art = preload("res://scripts/ink_mesh.gd")
-const BLACK := Color("241d32")
+const Tailor = preload("res://scripts/character_mesh.gd")
+const Portrait = preload("res://scripts/character_portrait.gd")
+const BLACK := Color("29283e")
 const COATS := {"Alex":"ff6953","Otto":"ecac32","Toby":"24c3ba","Claire":"5368ba",
 	"Greg":"eb8253","Maya":"bd69da","Mayor":"844394","Pip":"4ab6df","Dot":"e7c055",
 	"Agent Claire":"304668","Benny":"f8e6bf","Clerk":"dfa9ee","Puck":"85dc99","Principal Finkler":"6c558b","Maren":"cc684f","Krell":"92a2ba","Old local":"b867a6"}
 const SKINS := {"Alex":"c98259","Otto":"f1b690","Toby":"eeb17a","Claire":"bc774f",
-	"Greg":"97523a","Maya":"d8946d","Puck":"b6eb74"}
+	"Agent Claire":"bc774f","Greg":"97523a","Maya":"d8946d","Puck":"b6eb74"}
 const MOODS := {"friendly":"ffbc39","scanning":"45eeff","rogue":"ff393e","dizzy":"ffa743"}
 var who := ""
 var mood := "friendly"
 var outfit := 0
 var talking := false
+var expression := "neutral"
+var gaze_enabled := false
+var gaze_target := Vector3.ZERO
+var gaze_weight := 0.65
+var foot_contacts: Array[PackedVector3Array] = []
+## Keep the public ordering used by cutscenes: left leg, left arm, right leg, right arm.
 var limbs: Array[Node3D] = []
+var joints: Array[Node3D] = []
 var head: Node3D
-var eyes: Sprite3D
+var eyes: MeshInstance3D
+var rig: Node3D
+var head_model: MeshInstance3D
+var torso: MeshInstance3D
+var seated := false
+var airborne := false
 var phase := 0.0
+var gait := 0.0
+var motion := 0.0
 var face_frame := ""
+var skin := Color.WHITE
+var stature := 1.0
+var head_home := Vector3(0,1.66,0)
 static var faces: Dictionary = {}
 
 static func coat(person: String, look := 0) -> Color:
-	if person == "Alex":
-		return Color(["ff6953","7265e5","3dbc86","ffb732"][look%4])
+	if person == "Alex": return Color(["ff6953","7265e5","3dbc86","ffb732"][posmod(look,4)])
 	return Color(COATS.get(person,"50c7cd"))
 
-static func oval(img: Image, x: int, y: int, w: int, h: int, c: Color) -> void:
-	for dy in range(-h,h+1):
-		var r := roundi(w*sqrt(maxf(0,1.0-float(dy*dy)/(h*h))))
-		img.fill_rect(Rect2(x-r,y+dy,2*r+1,1),c)
+static func portrait(person: String, emotion := "neutral", frame := 0, look := 0) -> ImageTexture:
+	var state := normalize_expression(emotion)
+	if person in ["Benny","Clerk"] and MOODS.has(emotion): state = emotion
+	var profile := Tailor.profile(person)
+	return Portrait.make(person,Color(SKINS.get(person,"efae7e")),coat(person,look),Color(Tailor.HAIR.get(person,"493345")),profile.iris,state,clampi(frame,0,3))
 
+static func normalize_expression(value: String) -> String:
+	if value in ["happy","smile","friendly"]: return "happy" if value!="friendly" else "neutral"
+	return value if value in ["neutral","worried","surprised"] else "neutral"
+
+static func oval(img: Image, x: int, y: int, w: int, h: int, color: Color) -> void:
+	for dy in range(-h,h+1):
+		var r := roundi(w*sqrt(maxf(0,1.0-float(dy*dy)/maxi(h*h,1))))
+		img.fill_rect(Rect2i(x-r,y+dy,2*r+1,1),color)
+
+## Compact UI portrait kept independent of the volumetric world-space face.
 static func face(robot: bool, state: String, frame: int) -> ImageTexture:
 	var key := str(robot,state,frame)
-	if faces.has(key):
-		return faces[key]
+	if faces.has(key): return faces[key]
 	var img := Image.create(128,96,false,Image.FORMAT_RGBA8)
-	var blink := frame == 2
-	var open := frame == 1
+	img.fill(Color.TRANSPARENT)
+	var blink := frame==2
+	var open := frame==1
 	if robot:
 		img.fill(Color("1a1a32"))
 		var color := Color(MOODS.get(state,"ffbc39"))
 		for x in [38,90]:
-			if state == "dizzy":
+			if state=="dizzy":
 				for i in 80:
 					var t := i*0.14
-					img.fill_rect(Rect2(x+int(cos(t)*i*0.24),39+int(sin(t)*i*0.24),4,4),color)
+					img.fill_rect(Rect2i(x+int(cos(t)*i*0.24),39+int(sin(t)*i*0.24),4,4),color)
 			else:
-				img.fill_rect(Rect2(x-8,32 if blink else 18,16,5 if blink else 34),color)
-				if state == "rogue":
-					for i in 20:
-						img.fill_rect(Rect2(x-10+i,10+(i if x<60 else 20-i),2,9),Color("1a1a32"))
-		img.fill_rect(Rect2(47,68,34,12 if open else 4),color)
+				img.fill_rect(Rect2i(x-8,32 if blink else 18,16,5 if blink else 34),color)
+				if state=="rogue":
+					for i in 20: img.fill_rect(Rect2i(x-10+i,10+(i if x<60 else 20-i),2,9),Color("1a1a32"))
+		img.fill_rect(Rect2i(47,68,34,12 if open else 4),color)
 	else:
-		for x: int in [40,88]:
-			oval(img,x,41,24,3 if blink else 28,BLACK)
+		for x in [40,88]:
+			oval(img,x,40,21,3 if blink else 25,BLACK)
 			if not blink:
-				oval(img,x,41,22,26,Color.WHITE)
-				oval(img,x+3,41,7,10,BLACK)
-				oval(img,x+5,38,2,2,Color.WHITE)
-			for i in 29:
-				img.fill_rect(Rect2(x-14+i,3+int(pow((i-14)/6.5,2))+(5 if open and x>60 else 0),2,4),BLACK)
-		if state=="smile" and not open:
-			for j in 34:
-				img.fill_rect(Rect2(49+j,84-int(pow((j-17)/5.5,2)),2,4),BLACK)
-		else: oval(img,66,81,16,10 if open else 2,BLACK)
+				oval(img,x,40,18,22,Color("fff0d2"))
+				oval(img,x+2,41,8,11,Color("6b684f"))
+				oval(img,x+2,41,5,8,BLACK)
+				oval(img,x,37,2,3,Color.WHITE)
+			img.fill_rect(Rect2i(x-17,7 if x<60 or not open else 3,32,4),BLACK)
 		if open:
-			oval(img,66,86,10,3,Color("ff8684"))
-	var tex := ImageTexture.create_from_image(img)
-	faces[key] = tex
-	return tex
+			oval(img,64,80,14,9,BLACK)
+			oval(img,64,84,8,3,Color("e69185"))
+		else:
+			for j in 30: img.fill_rect(Rect2i(49+j,80-int(pow((j-15)/6.5,2)),2,3),BLACK)
+	var texture := ImageTexture.create_from_image(img)
+	faces[key] = texture
+	return texture
+
+func part(parent: Node3D, mesh: ArrayMesh, at := Vector3.ZERO) -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	view.mesh = mesh
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(view)
+	view.position = at
+	return view
 
 func build(person: String, look := 0, state := "friendly") -> void:
+	# Rebuilding replaces the internal rig while preserving the caller's transform.
+	if is_instance_valid(rig):
+		remove_child(rig)
+		rig.free()
+	limbs.clear()
+	joints.clear()
+	foot_contacts.clear()
 	who = person
 	mood = state
-	outfit = look
-	var robot := person in ["Benny","Clerk"]
-	var skin := Color(SKINS.get(who,"efae7e"))
-	var cloth := coat(who,look)
-	var b := Art.new()
-	b.tube(Vector3(0,0.63,0),Vector3(0,1.24,0),0.25,cloth,0.21,16)
-	b.box(Vector3(0,0.75,0.21),Vector3(0.29,0.12,0.06),cloth.darkened(0.16))
-	b.tube(Vector3(0,1.15,0),Vector3(0,1.42,0),0.105,skin)
-	if who == "Toby":
-		b.ball(Vector3(0,1.21,-0.12),Vector3(0.37,0.23,0.31),cloth)
-	if who == "Otto":
-		b.ball(Vector3(-0.12,0.88,0.2),Vector3(0.074,0.094,0.018),Color("be782d"))
-		b.tube(Vector3(0.34,0.67,0.1),Vector3(0.34,1.02,0.1),0.08,Color("762c47"))
-		b.tube(Vector3(0.34,1,0.1),Vector3(0.34,1.06,0.1),0.085,BLACK)
-	if who == "Alex":
-		b.box(Vector3(0,1,-0.21),Vector3(0.35,0.44,0.2),Color("41496b"))
-		b.box(Vector3(0,1,-0.32),Vector3(0.26,0.09,0.03),Color("ffe788"))
-	if robot:
-		b.box(Vector3(0,1,0),Vector3(0.53,0.53,0.38),cloth)
-		b.box(Vector3(0,1,0.2),Vector3(0.37,0.07,0.04),BLACK)
-	b.make(self)
-	for s: int in [-1,1]:
-		var leg := Art.new()
-		leg.tube(Vector3.ZERO,Vector3(0,-0.56,0),0.093,Color("344264"),0.075)
-		leg.ball(Vector3(0,-0.61,0.045),Vector3(0.113,0.077,0.18),BLACK)
-		limbs.append(leg.make(self,Vector3(0.124*s,0.69,0)))
-		var arm := Art.new()
-		arm.tube(Vector3.ZERO,Vector3(0.07*s,-0.42,0),0.1,cloth,0.081)
-		arm.ball(Vector3(0.07*s,-0.48,0),Vector3(0.088,0.1,0.09),BLACK if robot else skin)
-		limbs.append(arm.make(self,Vector3(0.23*s,1.16,0)))
-	var h := Art.new()
-	if robot:
-		h.box(Vector3.ZERO,Vector3(0.79,0.61,0.51),cloth)
-		h.box(Vector3(0,0,0.265),Vector3(0.69,0.51,0.04),BLACK)
-		h.tube(Vector3(0.14,0.27,0),Vector3(0.28,0.55,0),0.019,BLACK)
-		h.ball(Vector3(0.28,0.55,0),Vector3.ONE*0.06,Color("ff7558"))
-		for i in 5:
-			h.box(Vector3(0,0.14-i*0.064,-0.26),Vector3(0.47,0.023,0.021),BLACK)
-	else:
-		h.ball(Vector3.ZERO,Vector3(0.336,0.373,0.291),skin,22,16)
-		var hair := Color({"Otto":"ac7351","Maren":"486940","Maya":"592d56","Greg":"7b4930",
-			"Krell":"b5bdce","Old local":"d6c9b4","Principal Finkler":"6b604f","Toby":"54322a"}.get(who,"422c3c"))
-		h.ball(Vector3(0,0.16,-0.085),Vector3(0.36,0.29,0.32),hair)
-		for i in 5:
-			h.ball(Vector3(-0.255+0.126*i,0.274+0.054*sin(i*2.1),0.092),Vector3(0.144,0.148,0.175),hair)
-		for s: int in [-1,1]:
-			h.ball(Vector3(0.317*s,0,0.01),Vector3(0.062,0.1,0.062),skin)
-			if who == "Otto":
-				h.ball(Vector3(0.29*s,0.143,-0.05),Vector3(0.111,0.194,0.225),Color("cab8aa"))
-				h.tube(Vector3(0.142*s,0.28,0.19),Vector3(0.142*s,0.28,0.34),0.135,Color("b87826"))
-				h.ball(Vector3(0.142*s,0.28,0.337),Vector3(0.097,0.097,0.028),Color("6eedf5"))
-		if who=="Maren":
-			h.tube(Vector3(0,0.24,0),Vector3(0,0.29,0),0.56,Color("efc563"),0.55,18)
-			h.tube(Vector3(0,0.29,0),Vector3(0,0.52,0),0.35,Color("efc563"),0.28)
-		if who=="Principal Finkler":
-			h.box(Vector3(0,-0.14,0.29),Vector3(0.35,0.047,0.05),hair)
-		if who == "Alex":
-			h.tube(Vector3(0,0.27,0),Vector3(0,0.42,0),0.374,cloth,0.25,18)
-			h.ball(Vector3(0,0.268,-0.31),Vector3(0.27,0.035,0.24),cloth)
-		if who in ["Claire","Maya","Agent Claire"]:
-			h.ball(Vector3(0.21,0.35,-0.17),Vector3.ONE*0.21,hair)
-	head = h.make(self,Vector3(0,1.59,0))
-	eyes = Sprite3D.new()
-	eyes.position = Vector3(0,-0.02,0.295)
-	eyes.pixel_size = 0.0048 if robot else 0.00363
-	head.add_child(eyes)
-	if person in ["Otto","Claire","Greg","Agent Claire"]:
-		scale *= 1.12
-	if person == "Benny":
-		scale *= 0.76
-	animate(0.0,0.0)
+	expression = normalize_expression(state)
+	gaze_enabled = false
+	outfit = posmod(look,4)
+	face_frame = ""
+	motion = 0
+	gait = 0
+	seated = false
+	airborne = false
+	phase = float(absi(person.hash())%97)*0.037
+	skin = Color(SKINS.get(person,"efae7e"))
+	var data := Tailor.meshes(person,coat(person,outfit),skin)
+	var p: Dictionary = data.profile
+	stature = p.height
+	rig = Node3D.new()
+	rig.name = "CharacterRig"
+	add_child(rig)
+	rig.scale = Vector3.ONE*stature
+	torso = part(rig,data.body)
+	for i in 4:
+		var side := -1.0 if i<2 else 1.0
+		var arm := i%2==1
+		var at := Vector3(side*(0.266 if arm else 0.132)*float(p.width),1.205 if arm else 0.68,0)
+		var upper := part(rig,data.limbs[i],at)
+		upper.name = ["LeftThigh","LeftUpperArm","RightThigh","RightUpperArm"][i]
+		limbs.append(upper)
+		var lower := part(upper,data.lower[i],Vector3(side*0.035,-0.265,0) if arm else Vector3(0,-0.29,0))
+		lower.name = "Elbow" if arm else "Knee"
+		joints.append(lower)
+		if not arm:
+			var contacts := PackedVector3Array()
+			for point: Vector3 in lower.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				if point.y<=-0.33 and not contacts.has(point): contacts.append(point)
+			foot_contacts.append(contacts)
+	head = Node3D.new()
+	head.name = "HeadPivot"
+	rig.add_child(head)
+	head_home = Vector3(0,1.61 if p.style=="robot" else 1.66,0.035 if person=="Otto" else 0)
+	head.position = head_home
+	head_model = part(head,data.head)
+	head_model.scale = p.head
+	eyes = part(head_model,Tailor.expression(who,skin,mood,0,expression))
+	eyes.name = "Expression"
+	animate(0,0)
 
-func animate(dt: float, speed: float) -> void:
-	phase += dt
-	var stride := sin(phase*11)*minf(speed/6,1.0)*0.63
-	for i in limbs.size():
-		limbs[i].rotation.x = stride*(1 if i in [0,3] else -1)
-	head.position.y = 1.59+0.019*sin(phase*3)+absf(stride)*0.08
-	var frame := 2 if fmod(phase,3.7)>3.56 else int(talking and sin(phase*21)>0)
-	var key := mood+str(frame)
+func set_expression(value: String) -> void:
+	expression = normalize_expression(value)
+	update_face()
+
+func look_toward(world_target: Vector3, weight := 0.65) -> void:
+	if not world_target.is_finite():
+		clear_gaze()
+		return
+	gaze_target = world_target
+	gaze_weight = clampf(weight,0,1)
+	gaze_enabled = gaze_weight>0
+
+func clear_gaze() -> void:
+	gaze_enabled = false
+
+func update_face() -> void:
+	if not is_instance_valid(eyes): return
+	var interval := 3.45+float(absi(who.hash())%6)*0.13
+	var blink := fmod(phase,interval)>interval-0.13
+	var speech := sin(phase*14)
+	var frame := 2 if blink else ((1 if speech>0.32 else (3 if speech> -0.35 else 0)) if talking else 0)
+	var key := mood+expression+str(frame)
 	if face_frame!=key:
 		face_frame = key
-		eyes.texture = face(who in ["Benny","Clerk"],mood,frame)
+		eyes.mesh = Tailor.expression(who,skin,mood,frame,expression)
+
+func pose_seated(enabled := true) -> void:
+	seated = enabled
+	animate(0,0)
+
+func animate(dt: float, speed: float) -> void:
+	if not is_instance_valid(rig): return
+	dt = maxf(dt,0)
+	phase += dt
+	var response := 1.0-exp(-13.0*dt)
+	motion = lerpf(motion,clampf(absf(speed)/5.4,0,1.55),response)
+	if dt==0: motion = clampf(absf(speed)/5.4,0,1.55)
+	gait += dt*(7.2+motion*3.8)*minf(motion*3,1)
+	var weight := minf(motion,1.0)
+	var running := clampf((motion-0.9)/0.65,0,1)
+	var stride := sin(gait)*(0.47+running*0.22)*weight
+	for i in 4:
+		var side := -1.0 if i<2 else 1.0
+		if i%2==0:
+			limbs[i].rotation.x = -PI/2 if seated else stride*side
+			limbs[i].rotation.z = 0
+			joints[i].rotation.x = PI/2 if seated else maxf(0,sin(gait+side*PI/2))*weight*(0.42+0.7*running)
+		else:
+			var gesture := (0.11+0.09*sin(phase*3.6+side))*float(talking)*(1-weight)
+			limbs[i].rotation.x = -0.31 if seated else -stride*side*0.72-gesture
+			limbs[i].rotation.z = -side*(0.04+gesture*0.24)
+			joints[i].rotation.x = -0.69 if seated else -0.09-running*0.65-gesture*2
+	if airborne and not seated:
+		for i in 4:
+			limbs[i].rotation.x = -0.19 if i%2==0 else -0.43
+			joints[i].rotation.x = 0.42 if i%2==0 else -0.37
+	rig.rotation.x = -0.035*running if not seated else 0
+	rig.rotation.z = cos(gait)*0.012*weight if not seated else 0
+	rig.position.y = 0
+	if not airborne and not seated and weight>0.0001:
+		# Plant the lowest sole on the floor instead of lifting both feet with a
+		# decorative bob. This also keeps running toes from penetrating the ground.
+		var support := INF
+		for leg in 2:
+			var index := leg*2
+			var pose: Transform3D = Transform3D(rig.basis,Vector3.ZERO)*limbs[index].transform*joints[index].transform
+			for point in foot_contacts[leg]: support = minf(support,(pose*point).y)
+		if is_finite(support): rig.position.y = -support
+	torso.scale.y = 1+0.003*sin(phase*2.4)*(1-weight)
+	head.position = head_home+Vector3.UP*(0.008*sin(phase*2.4))
+	var gaze := Vector2.ZERO
+	if gaze_enabled and is_inside_tree():
+		var local := head.to_local(gaze_target)
+		if local.length_squared()>0.001:
+			var strength := gaze_weight*smoothstep(-0.1,0.5,local.normalized().z)
+			gaze.x = clampf(atan2(-local.y,Vector2(local.x,local.z).length()),-0.24,0.24)*strength
+			gaze.y = clampf(atan2(local.x,local.z),-0.44,0.44)*strength
+	var follow := 1.0-exp(-7*dt) if dt>0 else 1.0
+	# Authored head pivots remain untouched; expression and gaze live inside them.
+	head_model.rotation.x = lerp_angle(head_model.rotation.x,gaze.x+0.014*sin(phase*3.2)+float(talking)*0.027*sin(phase*7),follow)
+	head_model.rotation.y = lerp_angle(head_model.rotation.y,gaze.y,follow)
+	var tilt := -0.045 if expression=="worried" else (0.027 if expression=="happy" else 0.0)
+	head_model.rotation.z = lerp_angle(head_model.rotation.z,tilt+0.011*sin(phase*1.7),follow)
+	update_face()

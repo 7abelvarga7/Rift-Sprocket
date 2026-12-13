@@ -7,6 +7,7 @@ var bed := AudioStreamPlayer.new()
 var track := ""
 var cursor := 0
 var foot := 0.0
+var paused := false
 
 func _ready() -> void:
 	add_child(bed)
@@ -61,6 +62,14 @@ func play(id: String, pitch := 1.0) -> void:
 	voice.stream = library[id]
 	voice.pitch_scale = pitch
 	voice.play()
+	voice.stream_paused = paused
+
+func pause_audio(value: bool) -> void:
+	if value==paused: return
+	paused = value
+	bed.stream_paused = value
+	for voice in voices:
+		voice.stream_paused = value
 
 func ambient(id: String, speed: float, walking: bool, dt: float) -> void:
 	if DisplayServer.get_name()=="headless": return

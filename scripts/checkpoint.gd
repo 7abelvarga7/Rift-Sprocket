@@ -11,7 +11,9 @@ static func valid_number(value: Variant, bound: int) -> bool:
 	return typeof(value) in [TYPE_INT,TYPE_FLOAT] and value>=0 and value<bound and float(int(value))==value
 
 static func decode(text: String) -> Dictionary:
-	var parsed: Variant = JSON.parse_string(text)
+	var parser := JSON.new()
+	if parser.parse(text)!=OK: return {}
+	var parsed: Variant = parser.data
 	if typeof(parsed)!=TYPE_DICTIONARY: return {}
 	var data: Dictionary = parsed
 	if not valid_number(data.get("look"),4) or not valid_number(data.get("salvage"),1000000000) or not valid_number(data.get("sync"),3):

@@ -37,9 +37,6 @@ var ants: MultiMesh
 
 func can_step(p: Vector3) -> bool:
 	if absf(p.x)>31 or p.z>33 or p.z< -32: return false
-	if stop==1 and eyes_on and p.distance_to(Vector3(0,0,-17))<7.4: return false
-	if stop==2 and eyes_on and p.z< -7.6: return false
-	if stop==3 and bubble.visible and p.distance_to(Vector3(0,0,-17))<7.3: return false
 	for a in solids:
 		if a.grow(0.32).has_point(p+Vector3.UP): return false
 	return true
@@ -111,18 +108,48 @@ func make_set(which: int) -> void:
 	art = null
 
 func miniature(col: Color, guard := false) -> Art:
+	# One vertex-coloured mesh is shared by every crowd instance. Keep the facial
+	# features and clothes readable at street distance without individual rigs.
 	var b := Art.new()
-	b.tube(Vector3.UP*0.39,Vector3.UP*1.2,0.3,col,0.38,7)
-	b.ball(Vector3.UP*1.49,Vector3(0.36,0.42,0.31),PEACH,9,6)
+	var palette := int(col.to_rgba32())%3
+	var skin := Color(["eeb184","ca8c66","ad7559"][palette])
+	var hair := Color(["493445","694335","383a50"][palette])
+	var trousers := col.darkened(0.61) if guard else Color("3e4864")
+	b.box(Vector3(0,0.63,0),Vector3(0.42,0.18,0.31),trousers)
+	b.tube(Vector3(0,0.67,0),Vector3(0,1.15,0),0.22,col,0.275,8)
+	b.tube(Vector3(0,1.16,0),Vector3(0,1.34,0),0.085,skin,-1,6)
+	b.box(Vector3(0,1.02,0.247),Vector3(0.12,0.26,0.032),CREAM)
+	b.ball(Vector3(0,1.55,0),Vector3(0.30,0.34,0.27),skin,10,7)
+	b.ball(Vector3(0,1.76,-0.055),Vector3(0.315,0.19,0.275),hair,8,4)
+	if not guard:
+		b.ball(Vector3(-0.12,1.80,0.10),Vector3(0.19,0.11,0.17),hair,7,3)
+		b.ball(Vector3(0.11,1.77,0.16),Vector3(0.14,0.09,0.12),hair,7,3)
 	for side in [-1,1]:
-		b.box(Vector3(side*0.18,0.27,0),Vector3(0.19,0.53,0.23),DARK)
-		b.ball(Vector3(side*0.133,1.51,0.29),Vector3(0.11,0.146,0.065),Color.WHITE,7,5)
-		b.ball(Vector3(side*0.133,1.51,0.34),Vector3.ONE*0.058,DARK,6,4)
+		var hip := Vector3(side*0.12,0.66,0)
+		var knee := Vector3(side*0.13,0.36,0.018)
+		b.tube(hip,knee,0.082,trousers,0.074,6)
+		b.tube(knee,Vector3(side*0.13,0.12,0),0.074,trousers,0.064,6)
+		b.ball(Vector3(side*0.13,0.087,0.065),Vector3(0.105,0.083,0.175),DARK,8,4)
+		b.box(Vector3(side*0.13,0.025,0.07),Vector3(0.20,0.044,0.30),CREAM if not guard else trousers)
+		b.tube(Vector3(side*0.275,1.13,0),Vector3(side*0.38,0.73,0.035),0.09,col,0.066,6)
+		b.tube(Vector3(side*0.38,0.73,0.035),Vector3(side*0.39,0.68,0.044),0.071,GOLD if guard else CREAM,-1,6)
+		b.ball(Vector3(side*0.39,0.61,0.045),Vector3(0.074,0.095,0.072),DARK if guard else skin,6,4)
+		b.ball(Vector3(side*0.30,1.52,0.005),Vector3(0.047,0.073,0.05),skin,6,3)
+		b.ball(Vector3(side*0.112,1.58,0.245),Vector3(0.094,0.12,0.044),CREAM,6,4)
+		b.ball(Vector3(side*0.109,1.575,0.286),Vector3(0.033,0.052,0.023),DARK,5,3)
+		b.tube(Vector3(side*0.112-0.066,1.72,0.23),Vector3(side*0.112+0.066,1.725,0.23),0.019,hair,-1,4)
+		b.box(Vector3(side*0.087,1.13,0.255),Vector3(0.105,0.13,0.038),GOLD if guard else col.lightened(0.22),Basis(Vector3.BACK,side*0.4))
+	b.ball(Vector3(0,1.50,0.278),Vector3(0.05,0.065,0.068),skin,6,4)
+	b.tube(Vector3(-0.065,1.407,0.247),Vector3(0.065,1.401,0.247),0.012,DARK,-1,4)
 	if guard:
-		b.tube(Vector3.UP*1.74,Vector3.UP*2.07,0.44,DARK,0.34,8)
-		b.box(Vector3(0,1.79,0.38),Vector3(0.61,0.083,0.25),GOLD)
-		b.box(Vector3(0,0.87,0.37),Vector3(0.75,0.74,0.14),GOLD)
-		b.box(Vector3(0.43,1,0.39),Vector3(0.15,0.22,0.86),DARK)
+		b.tube(Vector3.UP*1.80,Vector3.UP*2.02,0.33,DARK,0.285,10)
+		b.box(Vector3(0,1.82,0.28),Vector3(0.49,0.053,0.26),GOLD)
+		b.box(Vector3(0,1.94,0.298),Vector3(0.085,0.115,0.04),GOLD)
+		b.box(Vector3(0,0.87,0.243),Vector3(0.42,0.30,0.06),col.lightened(0.18))
+		b.box(Vector3(0,0.69,0.214),Vector3(0.45,0.07,0.045),DARK)
+		b.tube(Vector3(-0.19,1.16,0.264),Vector3(0.18,0.71,0.251),0.032,GOLD,-1,5)
+		b.box(Vector3(0.14,1.06,0.297),Vector3(0.083,0.10,0.04),GOLD)
+		b.box(Vector3(0.43,0.91,0.10),Vector3(0.15,0.22,0.38),DARK)
 	return b
 
 func instances(b: Art, count: int) -> MultiMesh:
@@ -474,6 +501,8 @@ func driveway() -> void:
 			for slot in 3:
 				art.box(Vector3(-2.55+i*1.48+slot*0.25,0.37,-0.65),Vector3(0.13,0.44,0.047),DARK)
 			var friend := person(["Toby","Maya","Alex","Otto"][i],Vector3(-2.3+i*1.48,0.03,-0.76))
+			friend.pose_seated()
+			friend.position.y = 0.70-0.68*friend.stature
 			friend.head.rotation.x = -0.24
 		car = Motors.build(self,"pickup",Vector3(6,0,8))
 		var shooting := Art.new()
@@ -482,9 +511,12 @@ func driveway() -> void:
 		comet = shooting.make(self,Vector3(-27,20,-46))
 	else:
 		var greg := person("Greg",Vector3(-1,0,2),1.15)
-		greg.position.y = -0.49
+		greg.pose_seated()
+		greg.position.y = -0.28*greg.stature
 		greg.head.rotation.x = 0.34
-		for leg in [0,2]: greg.limbs[leg].rotation.x = -PI/2
+		for leg in [0,2]:
+			greg.limbs[leg].rotation.x = -0.95
+			greg.joints[leg].rotation.x = 1.75
 		art.ball(Vector3(0,0.043,2.79),Vector3(1.23,0.016,0.68),GLASS)
 		art.tube(Vector3(1.42,0,2),Vector3(1.42,0.48,2),0.63,WOOD,0.13)
 		var ant := Art.new()

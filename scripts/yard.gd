@@ -374,12 +374,18 @@ func floor_at(p: Vector3) -> float:
 
 func camera_limit(eye: Vector3, goal: Vector3) -> Vector3:
 	var stop := goal
+	# The lowest look pitch can put the boom underground even in an open yard.
+	# Resolve the floor before the wall sweep so raising the boom cannot push it
+	# back through a wall that was already tested.
+	var ground := floor_at(Vector3(stop.x,eye.y,stop.z))
+	stop.y = maxf(stop.y,ground+0.24)
 	for bounds in solids:
 		var hit: Variant = bounds.grow(0.1).intersects_segment(eye,stop)
 		if hit!=null:
 			stop = hit
-	if not opened:
-		var door: Variant = AABB(Vector3(16,0,1.8),Vector3(6,5,0.4)).intersects_segment(eye,stop)
+	if is_instance_valid(gate) and gate.visible:
+		var door_bounds := AABB(gate.position-Vector3(3.1,2.58,0.23),Vector3(6.2,5.16,0.46))
+		var door: Variant = door_bounds.intersects_segment(eye,stop)
 		if door!=null:
 			stop = door
 	if eye.y<0:

@@ -14,11 +14,6 @@ var battery := false
 var blooming := false
 var attempts := 0
 var misses := 0
-var greg_hits := 0
-var hud_alpha := 1.0
-var receipt_alpha := 0.0
-var receipt_shown := false
-var cruise_time := 0.0
 var rng := RandomNumberGenerator.new()
 
 func _init() -> void:
@@ -31,6 +26,15 @@ func distract_all_npcs(van: Vector3) -> bool:
 		crowd.append(HYDRANT+Vector3(sin(a),0,cos(a))*(1.4+sqrt(i)*0.65))
 	cameras_on = false
 	return true
+
+func reset_attention() -> void:
+	crowd.clear()
+	cameras_on = true
+
+func reset_silence() -> void:
+	wanted = 0
+	idle_timer = 0
+	reboot = false
 
 func answer(option: int) -> void:
 	if reboot: return
@@ -49,7 +53,7 @@ func digest(dt: float) -> void:
 	battery = wait>=20.0
 
 func ram(distance: float, speed: float, driving: bool) -> bool:
-	if not battery or blooming or not driving or distance>2.35 or speed<6: return false
+	if blooming or not driving or distance>2.35 or absf(speed)<6: return false
 	blooming = true
 	return true
 
@@ -64,9 +68,3 @@ func toss(offset: Vector2, focused: bool) -> bool:
 	if not accurate: misses += 1
 	return accurate
 
-func cruise(dt: float) -> void:
-	var before := cruise_time
-	cruise_time += dt
-	hud_alpha = clampf(1.0-cruise_time/2.25,0,1)
-	if before<9 and cruise_time>=9: receipt_shown = true
-	receipt_alpha = clampf(minf(cruise_time-9,17-cruise_time)*0.65,0,1)
